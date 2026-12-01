@@ -11,5 +11,6 @@
     "lineEnding": "lf"
   },
   "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": { "enabled": true, "rules": { "recommended": true } }
 }

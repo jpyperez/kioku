@@ -229,6 +229,16 @@ Responsável por — e coberto por testes antes do código:
 
 **Baixa prioridade:** cache dos `Intl` formatters, cloze multilinha, varredura mínima no streak, `onlyBuiltDependencies` inerte, migrar `recommended` do Biome para `preset` (aviso no CI).
 
+### 12.2 M1b · Interface (`apps/web`, 2026-12-01)
+
+**Entregue:** PWA em português (Vite + React + TanStack Router + Tailwind v4) com tokens Washi claro/escuro, Baralhos (criar, renomear, apagar com cascata, exportar CSV, notas do baralho), Editor (Básica, Ida e volta e Lacuna, prévia com Markdown/KaTeX/código sanitizados), Revisão (atalhos, intervalos, fila como instantâneo), Hoje por baralho, Fim da sessão com carimbo, Ajustes gerais, importação de CSV com plano, backup JSON e E2E (Playwright) do fluxo de estudo, inclusive recarregar offline.
+
+**Sobrou:**
+- Servir o build em HTTPS (`kioku.lab` no Caddy do `home-lab`), firewall e conferir no iPhone real: abrir, instalar, modo avião, claro/escuro, safe areas e `navigator.storage.persisted()` (Task 4 do plano; passos manuais em outro repositório). Marco final no iPhone ainda não verificado.
+- Na Revisão, cartões marcados "Errei" só voltam quando vencerem (decisão do plano); repetição dentro da sessão seria uma tarefa à parte.
+- O bundle principal passa de 500 kB (aviso do Vite): dividir o código por rota se pesar no iPhone.
+- Pull-to-refresh, swipe, desfazer nota, imagens e tema Mochi seguem fora de escopo.
+
 ## 13. Questões em aberto
 1. **Otimizador FSRS no navegador** — verificar disponibilidade de build WASM; senão, rodar no servidor. (Q28)
    - Candidato a validar no M4: `fsrs-browser` (fsrs-rs em WASM, disponível no npm).

@@ -1,0 +1,108 @@
+import { createDeck, createNote, reviewCard, saveSettings } from '@kioku/data'
+import { act, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { t } from '../../strings/pt-BR'
+import { renderApp } from '../../test-render'
+import { makeTestCtx } from '../../test-utils'
+
+async function addNote(ctx: ReturnType<typeof makeTestCtx>, deckId: string, n: number) {
+  for (let i = 0; i < n; i++) {
+    await createNote(ctx, { deckId, type: 'basico', front: `q${i}`, back: 'a', tags: [] })
+    ctx.advance(1000)
+  }
+}
+
+describe('TodayPage', () => {
+  it('sem baralhos: estado vazio com Criar baralho', async () => {
+    renderApp('/')
+    expect(await screen.findByText(t.today.empty)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t.decks.create })).toHaveAttribute('href', '/baralhos')
+  })
+
+  it('um cartão por baralho com contagens e link; baralho sem nada tem Estudar desabilitado', async () => {
+    const ctx = makeTestCtx()
+    const a = await createDeck(ctx, 'Inglês')
+    await createDeck(ctx, 'Vazio')
+    await addNote(ctx, a.id, 2)
+    renderApp('/', ctx)
+    const ingles = (await screen.findByRole('heading', { name: 'Inglês', level: 2 })).closest(
+      'li',
+    ) as HTMLElement
+    expect(ingles).toHaveTextContent(t.today.deckCounts(0, 2))
+    expect(within(ingles).getByRole('link', { name: t.decks.study })).toHaveAttribute(
+      'href',
+      `/revisao?deck=${a.id}`,
+    )
+    const vazio = screen
+      .getByRole('heading', { name: 'Vazio', level: 2 })
+      .closest('li') as HTMLElement
+    expect(within(vazio).getByRole('button', { name: t.decks.study })).toBeDisabled()
+    expect(vazio).toHaveTextContent(t.today.nothingToStudy)
+    expect(screen.getByRole('link', { name: t.today.studyAll })).toHaveAttribute('href', '/revisao')
+  })
+
+  it('newPerDay = 0 com só cartões novos: 0 novos e Estudar tudo desabilitado', async () => {
+    const ctx = makeTestCtx()
+    const a = await createDeck(ctx, 'Inglês')
+    await addNote(ctx, a.id, 2)
+    await saveSettings(ctx, { newPerDay: 0 })
+    renderApp('/', ctx)
+    expect(await screen.findByText(t.today.summary(0, 0, 0))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.today.studyAll })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: t.today.studyAll })).toBeNull()
+    const li = screen
+      .getByRole('heading', { name: 'Inglês', level: 2 })
+      .closest('li') as HTMLElement
+    expect(within(li).getByRole('button', { name: t.decks.study })).toBeDisabled()
+  })
+
+  it('ao bater a meta mostra 100% e "Meta do dia atingida"', async () => {
+    const ctx = makeTestCtx()
+    const a = await createDeck(ctx, 'Inglês')
+    await addNote(ctx, a.id, 2)
+    await saveSettings(ctx, { dailyGoal: { target: 1, orClearDue: false } })
+    renderApp('/', ctx)
+    await screen.findByRole('heading', { name: 'Inglês', level: 2 })
+    expect(screen.getByRole('progressbar', { name: t.today.goalLabel })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    )
+    const card = (await ctx.db.cardState.toArray())[0]
+    await act(async () => {
+      await reviewCard(ctx, card?.id as string, 3, 1000)
+    })
+    expect(await screen.findByText(t.today.goalMet)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: t.today.goalLabel })).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    )
+  })
+
+  it('virada do dia com o app aberto zera o dia sem recarregar', async () => {
+    const ctx = makeTestCtx()
+    const a = await createDeck(ctx, 'Inglês')
+    await addNote(ctx, a.id, 3)
+    await saveSettings(ctx, {
+      timezone: 'UTC',
+      dayRolloverHour: 4,
+      dailyGoal: { target: 5, orClearDue: false },
+    })
+    renderApp('/', ctx)
+    await screen.findByRole('heading', { name: 'Inglês', level: 2 })
+    const card = (await ctx.db.cardState.toArray())[0]
+    await act(async () => {
+      await reviewCard(ctx, card?.id as string, 3, 1000)
+    })
+    expect(await screen.findByText(/meta 20%/)).toBeInTheDocument()
+    // passou das 4 h do dia seguinte (UTC) e a aba volta a ficar visível
+    ctx.set(Date.UTC(2026, 0, 6, 5, 0, 0))
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await screen.findByText(/meta 0%/)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: t.today.goalLabel })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    )
+  })
+})
