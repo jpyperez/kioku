@@ -1,0 +1,52 @@
+import { expect, test } from 'vitest'
+import {
+  createScheduler,
+  isDue,
+  newCardMemory,
+  previewIntervals,
+  rebuildCardMemory,
+} from './scheduler'
+import type { Rating, ReviewLog } from './types.js'
+
+const s = createScheduler({ targetRetention: 0.9, params: null })
+const t0 = Date.parse('2026-12-01T12:00:00Z')
+const DAY = 86_400_000
+const log = (id: string, rating: Rating, at: number): ReviewLog => ({
+  id,
+  userId: 'u',
+  cardId: 'n:0',
+  rating,
+  reviewedAt: at,
+  durationMs: 5000,
+  studyDay: '2026-12-01',
+})
+const logs = [
+  log('a', 3, t0),
+  log('b', 3, t0 + 10 * 60_000),
+  log('c', 3, t0 + 3 * DAY),
+  log('d', 1, t0 + 12 * DAY),
+]
+
+test('previewIntervals cresce com a avaliação', () => {
+  const p = previewIntervals(s, rebuildCardMemory(s, t0, logs.slice(0, 3)), t0 + 10 * DAY)
+  expect(p[1]).toBeLessThan(p[2])
+  expect(p[2]).toBeLessThan(p[3])
+  expect(p[3]).toBeLessThan(p[4])
+})
+
+test('reconstrução é determinística mesmo com logs fora de ordem e duplicados', () => {
+  const a = rebuildCardMemory(s, t0, logs)
+  const b = rebuildCardMemory(s, t0, [logs[3]!, logs[0]!, logs[2]!, logs[1]!, logs[0]!])
+  expect(b).toEqual(a)
+})
+
+test('Errei numa revisão conta um lapso', () => {
+  expect(rebuildCardMemory(s, t0, logs).lapses).toBe(1)
+})
+
+test('isDue: cartão novo nunca vence; estudado vence quando due <= agora', () => {
+  expect(isDue(newCardMemory(t0), t0 + 100 * DAY)).toBe(false)
+  const mem = rebuildCardMemory(s, t0, logs.slice(0, 3))
+  expect(isDue(mem, mem.due.getTime() - 1)).toBe(false)
+  expect(isDue(mem, mem.due.getTime())).toBe(true)
+})

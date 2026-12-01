@@ -1,0 +1,60 @@
+import {
+  type Card,
+  createEmptyCard,
+  type FSRS,
+  fsrs,
+  type Grade,
+  generatorParameters,
+  State,
+} from 'ts-fsrs'
+import type { Rating, ReviewLog } from './types'
+
+export type CardMemory = Card
+export type Scheduler = FSRS
+
+export function createScheduler(opts: {
+  targetRetention: number
+  params: number[] | null
+}): Scheduler {
+  return fsrs(
+    generatorParameters({
+      request_retention: opts.targetRetention,
+      enable_fuzz: true,
+      ...(opts.params ? { w: opts.params } : {}),
+    }),
+  )
+}
+
+export function isDue(mem: CardMemory, now: number): boolean {
+  return mem.state !== State.New && mem.due.getTime() <= now
+}
+
+export function newCardMemory(createdAt: number): CardMemory {
+  return createEmptyCard(new Date(createdAt))
+}
+
+export function applyReview(s: Scheduler, mem: CardMemory, rating: Rating, at: number): CardMemory {
+  return s.next(mem, new Date(at), rating as Grade).card
+}
+
+export function rebuildCardMemory(s: Scheduler, createdAt: number, logs: ReviewLog[]): CardMemory {
+  const byId = new Map<string, ReviewLog>()
+  for (const l of logs) if (!byId.has(l.id)) byId.set(l.id, l)
+  const ordered = [...byId.values()].sort(
+    (a, b) => a.reviewedAt - b.reviewedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  )
+  return ordered.reduce(
+    (mem, l) => applyReview(s, mem, l.rating, l.reviewedAt),
+    newCardMemory(createdAt),
+  )
+}
+
+export function previewIntervals(
+  s: Scheduler,
+  mem: CardMemory,
+  now: number,
+): Record<Rating, number> {
+  const rec = s.repeat(mem, new Date(now))
+  const ms = (g: Grade) => rec[g].card.due.getTime() - now
+  return { 1: ms(1), 2: ms(2), 3: ms(3), 4: ms(4) }
+}
