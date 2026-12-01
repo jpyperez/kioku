@@ -1,9 +1,6 @@
 import {
-  canonicalStringify,
   type DayMark,
   type Deck,
-  mergeAppendOnly,
-  mergeRecord,
   type Note,
   type NoteType,
   normalizeTags,
@@ -11,10 +8,10 @@ import {
   type ReviewLog,
   type Settings,
 } from '@kioku/core'
-import type { Table } from 'dexie'
 import { rebuildCardState } from './cards'
 import { type Ctx, LOCAL_USER_ID } from './ctx'
 import { DataError } from './errors'
+import { appendOnlyChanges, lwwChanges, settingsChange } from './merge-table'
 import { validateSettings } from './settings'
 
 export interface Backup {
@@ -230,46 +227,6 @@ function parseBackup(data: unknown): Omit<Backup, 'exportedAt'> {
 
 // ---------- merge ----------
 
-const same = (a: unknown, b: unknown) => canonicalStringify(a) === canonicalStringify(b)
-
-/** Registros com LWW (`mergeRecord`): devolve só os que mudam em relação ao banco. */
-async function lwwChanges<T extends { id: string; updatedAt: number }>(
-  table: Table<T, string>,
-  incoming: T[],
-): Promise<T[]> {
-  // Duplicatas dentro do próprio backup são resolvidas pelo mesmo merge.
-  const byId = new Map<string, T>()
-  for (const r of incoming) {
-    const prev = byId.get(r.id)
-    byId.set(r.id, prev === undefined ? r : mergeRecord(prev, r))
-  }
-  const ids = [...byId.keys()]
-  const existing = await table.bulkGet(ids)
-  const out: T[] = []
-  ids.forEach((key, i) => {
-    const found = existing[i]
-    const local = found === undefined ? undefined : found
-    const r = byId.get(key) as T
-    const merged = local === undefined ? r : mergeRecord(local, r)
-    if (local === undefined || !same(local, merged)) out.push(merged)
-  })
-  return out
-}
-
-/** Registros append-only (`mergeAppendOnly`): devolve só os que mudam em relação ao banco. */
-async function appendOnlyChanges<T extends { id: string }>(
-  table: Table<T, string>,
-  incoming: T[],
-): Promise<T[]> {
-  const ids = [...new Set(incoming.map((r) => r.id))]
-  const existing = (await table.bulkGet(ids)).filter((r): r is T => r !== undefined)
-  const byIdLocal = new Map(existing.map((r) => [r.id, r]))
-  return mergeAppendOnly(existing, incoming).filter((r) => {
-    const local = byIdLocal.get(r.id)
-    return local === undefined || !same(local, r)
-  })
-}
-
 /**
  * Valida o backup inteiro (lança `DataError('invalid_backup')` antes de qualquer escrita), reescreve
  * `userId` para o local, normaliza etiquetas e mescla com o banco: LWW para baralhos, notas e
@@ -293,11 +250,8 @@ export async function importBackup(ctx: Ctx, data: unknown): Promise<ImportCount
       await db.reviewLogs.bulkPut(reviewLogs)
       await db.dayMarks.bulkPut(dayMarks)
       if (backup.settings !== null) {
-        const found = await db.settings.get(LOCAL_USER_ID)
-        const local = found === undefined ? undefined : found
-        const incoming = backup.settings
-        const merged = local === undefined ? incoming : mergeRecord(local, incoming)
-        if (local === undefined || !same(local, merged)) await db.settings.put(merged)
+        const changed = await settingsChange(db.settings, backup.settings)
+        if (changed !== null) await db.settings.put(changed)
       }
       await rebuildCardState(ctx)
       return {
