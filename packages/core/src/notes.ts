@@ -39,7 +39,7 @@ export function renderCard(
       : { front: note.front, back: note.back }
   }
   const front = note.front.replace(CLOZE, (_m, n: string, text: string, hint?: string) =>
-    Number(n) === ordinal ? `[${hint ?? '...'}]` : text,
+    Number(n) === ordinal ? `[${hint || '...'}]` : text,
   )
   const answer = note.front.replace(CLOZE, (_m, n: string, text: string) =>
     Number(n) === ordinal ? `**${text}**` : text,

@@ -83,3 +83,20 @@ test('append-only: mesmo id com conteúdo diferente é comutativo', () => {
   const q = [{ id: '1', v: 'b' }]
   expect(mergeAppendOnly(p, q)).toEqual(mergeAppendOnly(q, p))
 })
+test('associatividade com um registro vivo e dois tombstones, em todos os agrupamentos', () => {
+  const vivo = note({ front: 'vivo', updatedAt: 9 })
+  const t3 = note({ deletedAt: 3, updatedAt: 3 })
+  const t8 = note({ deletedAt: 8, updatedAt: 8 })
+  const trios = [
+    [vivo, t3, t8],
+    [vivo, t8, t3],
+    [t3, vivo, t8],
+    [t3, t8, vivo],
+    [t8, vivo, t3],
+    [t8, t3, vivo],
+  ] as const
+  for (const [x, y, z] of trios) {
+    expect(mergeRecord(mergeRecord(x, y), z)).toEqual(t8)
+    expect(mergeRecord(x, mergeRecord(y, z))).toEqual(t8)
+  }
+})

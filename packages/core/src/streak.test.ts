@@ -56,3 +56,20 @@ test('estoque acumula sem limite', () => {
   const s = computeStreak(new Set(days('2026-01-01', 91)), addDays('2026-01-01', 91)) // 7+21+63
   expect(s).toMatchObject({ current: 91, freezes: 3, nextFreezeAt: 189, progressToNext: 0 })
 })
+test('hoje cumprido conta como met e entra no current', () => {
+  const s = computeStreak(new Set(days('2026-11-01', 4)), '2026-11-04')
+  expect(s.days.get('2026-11-04')).toBe('met')
+  expect(s).toMatchObject({ current: 4, longest: 4 })
+})
+test('todos os dias no futuro: estado zerado', () => {
+  const s = computeStreak(new Set(days('2026-12-10', 3)), '2026-11-04')
+  expect(s).toMatchObject({
+    current: 0,
+    longest: 0,
+    freezes: 0,
+    earnedSinceBreak: 0,
+    progressToNext: 0,
+    nextFreezeAt: 7,
+  })
+  expect(s.days.size).toBe(0)
+})

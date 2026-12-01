@@ -40,3 +40,13 @@ test('ida e volta inverte no ordinal 1', () => {
     back: '犬',
   })
 })
+
+test('dica vazia na lacuna mostra [...]', () => {
+  expect(renderCard({ type: 'lacuna', front: 'a {{c1::x::}} b', back: '' }, 1).front).toBe(
+    'a [...] b',
+  )
+})
+
+test('clozeIndices ordena numericamente', () => {
+  expect(clozeIndices('{{c10::a}} {{c2::b}}')).toEqual([2, 10])
+})

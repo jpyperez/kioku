@@ -37,9 +37,32 @@ function countBreaks(text: string, from: number, to: number): number {
   return n
 }
 
+/** Delimitador pelo cabeçalho: o mais frequente entre ; , e TAB; empate ou nenhum -> ';'. */
+function detectDelimiter(src: string): string {
+  const end = src.search(/[\r\n]/)
+  const header = end < 0 ? src : src.slice(0, end)
+  let best = ';'
+  let bestCount = 0
+  for (const d of [';', ',', '\t']) {
+    const count = header.split(d).length - 1
+    if (count > bestCount) {
+      best = d
+      bestCount = count
+    } else if (count === bestCount && count > 0) {
+      best = ';'
+    }
+  }
+  return best
+}
+
+const PAPA_ERRORS: Record<string, string> = {
+  MissingQuotes: 'Aspas não fechadas',
+  InvalidQuotes: 'Aspas mal formadas',
+}
+
 export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
   const src = text.startsWith('\uFEFF') ? text.slice(1) : text
-  const records: { line: number; fields: string[] }[] = []
+  const records: { line: number; fields: string[]; bad: boolean }[] = []
   const errors: CsvError[] = []
 
   // Posição/linha já contabilizadas, para contar quebras de forma incremental.
@@ -48,7 +71,7 @@ export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
   let prevCursor = 0
 
   Papa.parse<string[]>(src, {
-    delimiter: '',
+    delimiter: detectDelimiter(src),
     header: false,
     skipEmptyLines: 'greedy',
     step: (results) => {
@@ -58,16 +81,15 @@ export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
       line += countBreaks(src, scanned, start)
       scanned = start
       prevCursor = results.meta.cursor
-      for (const e of results.errors) {
-        if (e.code === 'UndetectableDelimiter') continue
-        errors.push({ line, message: `Erro de formato CSV: ${e.message}` })
-      }
-      records.push({ line, fields: results.data })
+      // Registro com erro de formato vira só um erro na sua linha, nunca uma linha importada.
+      const [err] = results.errors
+      if (err) errors.push({ line, message: PAPA_ERRORS[err.code] ?? 'Erro de formato CSV' })
+      records.push({ line, fields: results.data, bad: err !== undefined })
     },
   })
 
   const [header, ...body] = records
-  if (!header) return { rows: [], errors }
+  if (!header || header.bad) return { rows: [], errors }
 
   const cols = header.fields.map((h) => h.trim().toLowerCase())
   const idx = (name: string) => cols.indexOf(name)
@@ -81,14 +103,15 @@ export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
   const get = (fields: string[], i: number) => (i < 0 ? '' : (fields[i] ?? ''))
 
   const rows: CsvRow[] = []
-  for (const { line, fields } of body) {
+  for (const { line, fields, bad } of body) {
+    if (bad) continue
     const front = get(fields, iFront)
     if (front.trim() === '') {
       errors.push({ line, message: 'Frente vazia' })
       continue
     }
     const rawType = get(fields, iType).trim()
-    const type = rawType === '' ? 'basico' : rawType
+    const type = rawType === '' ? 'basico' : rawType.toLowerCase()
     if (!isNoteType(type)) {
       errors.push({ line, message: `Tipo desconhecido: "${rawType}"` })
       continue

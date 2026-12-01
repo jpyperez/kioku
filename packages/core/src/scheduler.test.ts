@@ -6,7 +6,7 @@ import {
   previewIntervals,
   rebuildCardMemory,
 } from './scheduler'
-import type { Rating, ReviewLog } from './types.js'
+import type { Rating, ReviewLog } from './types'
 
 const s = createScheduler({ targetRetention: 0.9, params: null })
 const t0 = Date.parse('2026-12-01T12:00:00Z')
@@ -20,7 +20,7 @@ const log = (id: string, rating: Rating, at: number): ReviewLog => ({
   durationMs: 5000,
   studyDay: '2026-12-01',
 })
-const logs = [
+const logs: [ReviewLog, ReviewLog, ReviewLog, ReviewLog] = [
   log('a', 3, t0),
   log('b', 3, t0 + 10 * 60_000),
   log('c', 3, t0 + 3 * DAY),
@@ -36,7 +36,7 @@ test('previewIntervals cresce com a avaliação', () => {
 
 test('reconstrução é determinística mesmo com logs fora de ordem e duplicados', () => {
   const a = rebuildCardMemory(s, t0, logs)
-  const b = rebuildCardMemory(s, t0, [logs[3]!, logs[0]!, logs[2]!, logs[1]!, logs[0]!])
+  const b = rebuildCardMemory(s, t0, [logs[3], logs[0], logs[2], logs[1], logs[0]])
   expect(b).toEqual(a)
 })
 

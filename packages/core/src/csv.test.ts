@@ -107,3 +107,36 @@ test('notesToCsv: cabeçalho, ; e CRLF com aspas quando necessário', () => {
 test('normalizeFront', () => {
   expect(normalizeFront('  ÁTP ')).toBe('átp')
 })
+
+// --- robustez: delimitador pelo cabeçalho, erros do Papa em português, tipo normalizado ---
+
+test('aspas não fechadas num arquivo com ;: erro na linha certa e registro descartado', () => {
+  const r = parseCsv('frente;verso\na;b\n"c;d\ne;f')
+  expect(r.errors).toEqual([{ line: 3, message: 'Aspas não fechadas' }])
+  expect(r.rows.map((x) => [x.line, x.front, x.back])).toEqual([[2, 'a', 'b']])
+})
+
+test('aspas mal formadas viram mensagem em português', () => {
+  const r = parseCsv('frente;verso\nok;1\n"a"b;c')
+  expect(r.errors).toEqual([{ line: 3, message: 'Aspas mal formadas' }])
+  expect(r.rows.map((x) => x.front)).toEqual(['ok'])
+})
+
+test('cabeçalho de uma coluna: | nos dados não vira delimitador', () => {
+  const r = parseCsv('frente\na|b\nc|d')
+  expect(r.errors).toEqual([])
+  expect(r.rows.map((x) => x.front)).toEqual(['a|b', 'c|d'])
+})
+
+test('tipo é normalizado (maiúsculas e espaços)', () => {
+  const r = parseCsv('frente;tipo\nx; Basico \ny;IDA_E_VOLTA')
+  expect(r.errors).toEqual([])
+  expect(r.rows.map((x) => x.type)).toEqual(['basico', 'ida_e_volta'])
+})
+
+test('cabeçalho com aspas quebradas não promove a linha seguinte a cabeçalho', () => {
+  expect(parseCsv('"frente;verso\na;b')).toEqual({
+    rows: [],
+    errors: [{ line: 1, message: 'Aspas não fechadas' }],
+  })
+})
