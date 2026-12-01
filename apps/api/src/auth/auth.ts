@@ -52,7 +52,12 @@ export function createAuth(deps: { db: Db; env: AuthEnv }) {
       user: {
         create: {
           before: async (newUser, ctx) => {
-            if (adminEmail !== '' && newUser.email.toLowerCase() === adminEmail) {
+            // Só e-mail verificado pelo Google vira admin; sem verificação vale a regra do convite.
+            if (
+              adminEmail !== '' &&
+              newUser.emailVerified === true &&
+              newUser.email.toLowerCase() === adminEmail
+            ) {
               return { data: { ...newUser, role: 'admin' } }
             }
             const token = ctx?.getCookie(INVITE_COOKIE)
@@ -78,7 +83,13 @@ export function createAuth(deps: { db: Db; env: AuthEnv }) {
           .select({ id: schema.user.id })
           .from(schema.user)
           .where(eq(schema.user.id, reserved.userId))
-        if (!created) await releaseInvite(db, reserved.inviteId, reserved.userId)
+        if (created) return
+        try {
+          await releaseInvite(db, reserved.inviteId, reserved.userId)
+        } catch (err) {
+          // Só nome/código: a mensagem do Drizzle traz os parâmetros da consulta.
+          console.error('invite release failed', errorTag(err))
+        }
       }),
     },
   })
@@ -94,4 +105,10 @@ export function authPortFor(auth: Auth): AuthPort {
       return { id: session.user.id, role: session.user.role === 'admin' ? 'admin' : 'user' }
     },
   }
+}
+
+function errorTag(err: unknown): string {
+  if (!(err instanceof Error)) return 'unknown'
+  const code = (err.cause as { code?: unknown } | undefined)?.code
+  return typeof code === 'string' ? `${err.name} ${code}` : err.name
 }

@@ -22,12 +22,14 @@ interface Profile {
   sub: string
   email: string
   name: string
+  emailVerified: boolean
 }
 const profiles = new Map<string, Profile>()
 
-function fakeIdToken(p: Profile): string {
+function fakeIdToken({ emailVerified, ...p }: Profile): string {
   const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
-  return `${part({ alg: 'none', typ: 'JWT' })}.${part({ ...p, email_verified: true, iss: 'https://accounts.google.com' })}.sig`
+  const claims = { ...p, email_verified: emailVerified, iss: 'https://accounts.google.com' }
+  return `${part({ alg: 'none', typ: 'JWT' })}.${part(claims)}.sig`
 }
 
 beforeEach(() => {
@@ -93,8 +95,13 @@ async function googleLogin(auth: Auth, code: string, invite?: string) {
   }
 }
 
-function google(code: string, email: string): string {
-  profiles.set(code, { sub: `sub-${code}`, email, name: email.split('@')[0] ?? email })
+function google(code: string, email: string, emailVerified = true): string {
+  profiles.set(code, {
+    sub: `sub-${code}`,
+    email,
+    name: email.split('@')[0] ?? email,
+    emailVerified,
+  })
   return code
 }
 
@@ -177,6 +184,25 @@ describe('portão de cadastro (Better Auth + Google)', () => {
     expect(await port.userFor(new Request(`${BASE}/api/me`))).toBeNull()
   })
 
+  it('ADMIN_EMAIL com e-mail não verificado e sem convite é recusado', async () => {
+    const { db, auth } = await setup()
+    const r = await googleLogin(auth, google('c1', 'admin@example.test', false))
+    expect(r.error).toBe('signup_requires_invite')
+    expect(await users(db)).toEqual([])
+  })
+
+  it('ADMIN_EMAIL com e-mail não verificado e convite válido vira user, não admin', async () => {
+    const { db, auth } = await setup()
+    const { id, token } = await createInvite(db, 'admin-1')
+    const r = await googleLogin(auth, google('c1', 'admin@example.test', false), token)
+    expect(r.error).toBeNull()
+    const created = await users(db)
+    expect(created).toHaveLength(1)
+    expect(created[0]?.role).toBe('user')
+    const [inv] = await db.select().from(invites).where(eq(invites.id, id))
+    expect(inv?.usedBy).toBe(created[0]?.id)
+  })
+
   it('usuário já existente entra de novo sem convite', async () => {
     const { db, auth } = await setup()
     const { token } = await createInvite(db, 'admin-1')
@@ -229,6 +255,30 @@ describe('portão de cadastro (Better Auth + Google)', () => {
     expect(r.error).not.toBeNull()
     expect(await users(db)).toEqual([])
     expect(await findUsableInvite(db, token)).toEqual({ id })
+  })
+
+  it('falha ao devolver o convite é registrada só com nome/código', async () => {
+    const { db, auth } = await setup()
+    const { token } = await createInvite(db, 'admin-1')
+    await db.execute(sql`
+      create function recusa() returns trigger language plpgsql as $$
+      begin raise exception 'falha simulada' using errcode = 'P0001'; end $$
+    `)
+    await db.execute(sql`
+      create trigger recusa_usuario before insert on "user"
+        for each row execute function recusa()
+    `)
+    await db.execute(sql`
+      create trigger recusa_devolucao before update on invites
+        for each row when (new.used_by is null) execute function recusa()
+    `)
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const r = await googleLogin(auth, google('c1', 'bia@example.test'), token)
+    expect(r.status).toBe(302)
+    expect(r.error).not.toBeNull()
+    const logged = errors.mock.calls.filter((c) => c[0] === 'invite release failed')
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toEqual(['invite release failed', 'Error P0001'])
   })
 
   it('createApp com o Better Auth real: /api/auth/* responde e GET /api/me devolve o papel', async () => {
