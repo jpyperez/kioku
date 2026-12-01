@@ -14,6 +14,8 @@ export class DataError extends Error {
     message: string,
   ) {
     super(message)
-    this.name = 'DataError'
+    // Não usar 'DataError': é nome de DOMException e o Dexie embrulha erros com esse `name`
+    // lançados dentro de transações (mapError), perdendo a classe e o `code`.
+    this.name = 'KiokuDataError'
   }
 }
