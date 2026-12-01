@@ -6,7 +6,19 @@ export const t = {
     new: 'Novo',
     settings: 'Ajustes',
   },
-  today: { title: 'Hoje' },
+  today: {
+    title: 'Hoje',
+    empty: 'Nenhum baralho ainda. Crie um para começar a estudar.',
+    summary: (due: number, news: number, pct: number) =>
+      `${due} para revisar · ${news} ${news === 1 ? 'novo' : 'novos'} · meta ${pct}%`,
+    estimate: (label: string) => `Cerca de ${label}`,
+    deckCounts: (due: number, news: number) =>
+      `${due} ${due === 1 ? 'vencido' : 'vencidos'} · ${news} ${news === 1 ? 'novo' : 'novos'}`,
+    nothingToStudy: 'Nada para estudar agora.',
+    studyAll: 'Estudar tudo',
+    goalLabel: 'Meta do dia',
+    goalMet: 'Meta do dia atingida',
+  },
   decks: {
     title: 'Baralhos',
     empty: 'Você ainda não tem baralhos. Crie o primeiro para começar a cadastrar notas.',
@@ -78,6 +90,8 @@ export const t = {
     done: 'Sessão concluída',
     loading: 'Preparando a sessão…',
     cardAnnounce: (i: number, n: number) => `Cartão ${i} de ${n}`,
+    endSummary: (deck: string, n: number, duration: string) =>
+      `${deck} · ${n} ${n === 1 ? 'cartão' : 'cartões'} · ${duration}`,
     saveError: 'Não foi possível gravar a nota. Tente de novo.',
   },
   settings: { title: 'Ajustes' },

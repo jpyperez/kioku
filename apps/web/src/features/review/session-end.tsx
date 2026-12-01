@@ -1,0 +1,32 @@
+import { getTodaySummary } from '@kioku/data'
+import { Link } from '@tanstack/react-router'
+import { useLiveData } from '../../data/app-data'
+import { t } from '../../strings/pt-BR'
+import { SessionCelebration } from '../../theme/slots'
+import { buttonClass } from '../../ui/button'
+import { formatDuration } from '../../ui/format'
+
+export function SessionEnd({
+  summary,
+  deckName,
+}: {
+  summary: { reviewed: number; totalMs: number; goalMetNow: boolean }
+  deckName: string
+}) {
+  const today = useLiveData(getTodaySummary)
+  // Só a meta do dia (do resumo de hoje ou desta sessão) decide: nada aqui depende da nota dada.
+  const goalMet = summary.goalMetNow || today?.goalMet === true
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+      <SessionCelebration {...(today ? { studyDay: today.studyDay } : {})} />
+      <p className="font-content text-2xl">{t.review.done}</p>
+      <p className="text-ink-muted">
+        {t.review.endSummary(deckName, summary.reviewed, formatDuration(summary.totalMs))}
+      </p>
+      {goalMet ? <p className="font-medium text-accent">{t.today.goalMet}</p> : null}
+      <Link to="/" className={buttonClass('primary')}>
+        {t.review.toToday}
+      </Link>
+    </div>
+  )
+}

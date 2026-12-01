@@ -7,6 +7,7 @@ import { RichText } from '../../rich-text/rich-text'
 import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
 import { GradeButtons } from './grade-buttons'
+import { SessionEnd } from './session-end'
 import { useReviewSession } from './use-review-session'
 
 function isEditable(el: EventTarget | null): boolean {
@@ -92,14 +93,7 @@ export function ReviewPage({ deckId }: { deckId?: string | undefined }) {
         </div>
       ) : null}
 
-      {state.status === 'done' ? (
-        <div className="flex flex-col items-start gap-3 p-6">
-          <p className="font-content text-2xl">{t.review.done}</p>
-          <Link to="/" className={buttonClass('primary')}>
-            {t.review.toToday}
-          </Link>
-        </div>
-      ) : null}
+      {state.status === 'done' ? <SessionEnd summary={state.summary} deckName={deckName} /> : null}
 
       {state.status === 'asking' || state.status === 'answered' ? (
         <>
