@@ -1,4 +1,6 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { LoginPage } from '../auth/login-page'
+import { useSession } from '../auth/session'
 import { t } from '../strings/pt-BR'
 
 const items = [
@@ -8,7 +10,32 @@ const items = [
   { to: '/ajustes', label: t.nav.settings, exact: false },
 ] as const
 
+/** Rotas que abrem sem login (ex.: o convite, quando existir). */
+const publicPrefixes = ['/convite/']
+
+export function isPublicPath(pathname: string): boolean {
+  return publicPrefixes.some((p) => pathname.startsWith(p))
+}
+
 export function AppShell() {
+  const { status } = useSession()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  if (isPublicPath(pathname)) return <Outlet />
+  if (status === 'loading') {
+    return (
+      <div
+        role="status"
+        className="grid min-h-dvh place-items-center bg-surface font-ui text-ink-muted"
+      >
+        {t.auth.loading}
+      </div>
+    )
+  }
+  if (status === 'signed-out') return <LoginPage />
+  return <AppLayout />
+}
+
+function AppLayout() {
   // Durante a revisão a navegação some: a tela inteira é do cartão.
   const studying = useRouterState({ select: (s) => s.location.pathname.startsWith('/revisao') })
   return (

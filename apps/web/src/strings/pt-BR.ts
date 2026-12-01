@@ -1,4 +1,18 @@
 export const t = {
+  auth: {
+    loading: 'Abrindo o Kioku…',
+    tagline: 'Estude com repetição espaçada, onde estiver.',
+    signInGoogle: 'Entrar com Google',
+    signInError: 'Não foi possível entrar. Tente de novo.',
+    sessionExpired: 'Sua sessão expirou. Entre de novo; seus dados neste aparelho continuam aqui.',
+    needsInternet: 'O primeiro acesso precisa de internet. Conecte-se para entrar.',
+    switch: {
+      title: 'Entrar com outra conta apaga os dados deste aparelho',
+      body: 'Este aparelho guarda dados de outra conta. Para entrar com esta, eles serão apagados daqui. Isso não pode ser desfeito.',
+      confirm: 'Apagar e entrar',
+      cancel: 'Cancelar',
+    },
+  },
   nav: {
     label: 'Navegação principal',
     today: 'Hoje',

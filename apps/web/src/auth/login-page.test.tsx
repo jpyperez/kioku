@@ -1,0 +1,52 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { t } from '../strings/pt-BR'
+import { LoginPage } from './login-page'
+import { SessionContext, type SessionValue } from './session'
+
+function value(over: Partial<SessionValue> = {}): SessionValue {
+  return {
+    status: 'signed-out',
+    user: null,
+    offline: false,
+    expired: false,
+    signIn: vi.fn(async () => {}),
+    signOut: vi.fn(async () => {}),
+    ...over,
+  }
+}
+
+function mount(v: SessionValue) {
+  render(
+    <SessionContext.Provider value={v}>
+      <LoginPage />
+    </SessionContext.Provider>,
+  )
+}
+
+describe('LoginPage', () => {
+  it('tem título, botão rotulado e chama signIn', async () => {
+    const v = value()
+    mount(v)
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: t.auth.signInGoogle }))
+    expect(v.signIn).toHaveBeenCalled()
+  })
+
+  it('offline: avisa que o primeiro acesso precisa de internet', () => {
+    mount(value({ offline: true }))
+    expect(screen.getByText(t.auth.needsInternet)).toBeInTheDocument()
+  })
+
+  it('sessão expirada: avisa que os dados continuam no aparelho', () => {
+    mount(value({ expired: true }))
+    expect(screen.getByRole('status')).toHaveTextContent(t.auth.sessionExpired)
+  })
+
+  it('falha ao entrar mostra erro acessível', async () => {
+    mount(value({ signIn: vi.fn(async () => Promise.reject(new Error('x'))) }))
+    await userEvent.click(screen.getByRole('button', { name: t.auth.signInGoogle }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.auth.signInError)
+  })
+})
