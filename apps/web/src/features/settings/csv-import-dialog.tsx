@@ -20,7 +20,7 @@ export function CsvImportDialog({
   const fileId = useId()
   const dupId = useId()
   const [bytes, setBytes] = useState<Uint8Array | undefined>()
-  const [deckName, setDeckName] = useState('Geral')
+  const [deckName, setDeckName] = useState<string>(t.settings.csv.defaultDeckValue)
   const [dup, setDup] = useState<Dup>('skip')
   const [plan, setPlan] = useState<CsvImportPlan | undefined>()
   const [error, setError] = useState<string | undefined>()

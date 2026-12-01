@@ -122,6 +122,7 @@ export const t = {
       title: 'Importar CSV',
       file: 'Arquivo CSV',
       defaultDeck: 'Baralho padrão',
+      defaultDeckValue: 'Geral',
       duplicates: 'Se a nota já existir',
       dup: { skip: 'Pular', update: 'Atualizar', create: 'Criar mesmo assim' },
       toCreate: (n: number) => `${n} a criar`,
