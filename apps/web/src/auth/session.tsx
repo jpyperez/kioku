@@ -14,6 +14,7 @@ import { AccountSwitchDialog } from './account-switch-dialog'
 import { authClient } from './auth-client'
 
 export const SESSION_KEY = 'kioku:session'
+const PROBE_TIMEOUT_MS = 4000
 
 type Role = 'admin' | 'user'
 export interface SessionUser {
@@ -32,6 +33,14 @@ export interface SessionValue {
   offline: boolean
   /** O servidor recusou a sessão lembrada (401): pedir novo login, sem apagar dados locais. */
   expired: boolean
+  /**
+   * `true` só depois de um `GET /api/me` 200 nesta execução. Com sessão lembrada o app abre antes
+   * disso (`signed-in`, `verified: false`); o sync só pode rodar quando `verified` for `true`.
+   */
+  verified: boolean
+  /** Falha ao ler os dados locais na abertura; `retry` tenta de novo. */
+  failed: boolean
+  retry(): void
   signIn(): Promise<void>
   signOut(): Promise<void>
 }
@@ -79,7 +88,10 @@ type Probe =
 
 async function probe(): Promise<Probe> {
   try {
-    const res = await fetch('/api/me', { credentials: 'include' })
+    const res = await fetch('/api/me', {
+      credentials: 'include',
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    })
     if (res.status === 401) return { kind: 'unauthorized' }
     if (!res.ok) return { kind: 'unreachable' }
     const body = (await res.json()) as { accountId?: unknown; role?: unknown }
@@ -94,7 +106,10 @@ async function probe(): Promise<Probe> {
 
 async function fetchProfile(): Promise<{ name: string; email: string } | null> {
   try {
-    const res = await fetch('/api/auth/get-session', { credentials: 'include' })
+    const res = await fetch('/api/auth/get-session', {
+      credentials: 'include',
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    })
     if (!res.ok) return null
     const body = (await res.json()) as { user?: { name?: unknown; email?: unknown } } | null
     const u = body?.user
@@ -107,12 +122,36 @@ async function fetchProfile(): Promise<{ name: string; email: string } | null> {
   return null
 }
 
+async function confirmOnline(
+  result: { accountId: string; role: Role },
+  saved: StoredSession | null,
+): Promise<{ kind: 'enter' | 'switch'; next: StoredSession }> {
+  const profile = await fetchProfile()
+  const known = saved && saved.accountId === result.accountId ? saved : null
+  const next: StoredSession = {
+    accountId: result.accountId,
+    name: profile?.name ?? known?.name ?? '',
+    email: profile?.email ?? known?.email ?? '',
+    role: result.role,
+  }
+  const bound = (await getSyncState(ctx)).accountId
+  return { kind: bound !== null && bound !== result.accountId ? 'switch' : 'enter', next }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<SessionValue['status']>('loading')
-  const [user, setUser] = useState<SessionUser | null>(null)
+  // Com sessão lembrada o app abre já, sem esperar a rede; o servidor confirma em segundo plano.
+  const [initial] = useState(readStored)
+  const [status, setStatus] = useState<SessionValue['status']>(initial ? 'signed-in' : 'loading')
+  const [user, setUser] = useState<SessionUser | null>(
+    initial ? { name: initial.name, email: initial.email, role: initial.role } : null,
+  )
   const [offline, setOffline] = useState(false)
   const [expired, setExpired] = useState(false)
+  const [verified, setVerified] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [switching, setSwitching] = useState<StoredSession | null>(null)
+  const [switchBusy, setSwitchBusy] = useState(false)
+  const [switchError, setSwitchError] = useState(false)
   const runId = useRef(0)
 
   const enter = useCallback((s: StoredSession) => {
@@ -120,14 +159,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser({ name: s.name, email: s.email, role: s.role })
     setOffline(false)
     setExpired(false)
+    setVerified(true)
     setStatus('signed-in')
   }, [])
 
   const refresh = useCallback(async () => {
     const id = ++runId.current
+    setFailed(false)
+    const saved = readStored()
+    if (saved && navigator.onLine === false) {
+      setOffline(true)
+      return
+    }
     const result = await probe()
     if (id !== runId.current) return
-    const saved = readStored()
 
     if (result.kind === 'unreachable') {
       setOffline(true)
@@ -145,29 +190,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Só esquece a sessão lembrada; os dados locais ficam como estão.
       writeStored(null)
       setOffline(false)
+      setVerified(false)
       setExpired(saved !== null)
       setUser(null)
       setStatus('signed-out')
       return
     }
 
-    const profile = await fetchProfile()
-    if (id !== runId.current) return
-    const known = saved && saved.accountId === result.accountId ? saved : null
-    const next: StoredSession = {
-      accountId: result.accountId,
-      name: profile?.name ?? known?.name ?? '',
-      email: profile?.email ?? known?.email ?? '',
-      role: result.role,
-    }
-    const bound = (await getSyncState(ctx)).accountId
-    if (id !== runId.current) return
-    if (bound !== null && bound !== result.accountId) {
-      setSwitching(next)
+    try {
+      const outcome = await confirmOnline(result, saved)
+      if (id !== runId.current) return
+      if (outcome.kind === 'switch') {
+        setVerified(false)
+        setSwitching(outcome.next)
+        setStatus('loading')
+      } else {
+        enter(outcome.next)
+      }
+    } catch {
+      if (id !== runId.current) return
+      setFailed(true)
       setStatus('loading')
-      return
     }
-    enter(next)
   }, [enter])
 
   useEffect(() => {
@@ -191,22 +235,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     writeStored(null)
     setSwitching(null)
+    setSwitchError(false)
     setUser(null)
     setExpired(false)
+    setVerified(false)
     setStatus('signed-out')
   }, [])
 
   const confirmSwitch = useCallback(async () => {
-    if (!switching) return
-    await clearLocalData(ctx)
+    if (!switching || switchBusy) return
+    setSwitchBusy(true)
+    setSwitchError(false)
+    try {
+      await clearLocalData(ctx)
+    } catch {
+      setSwitchError(true)
+      setSwitchBusy(false)
+      return
+    }
     const next = switching
     setSwitching(null)
+    setSwitchBusy(false)
     enter(next)
-  }, [switching, enter])
+  }, [switching, switchBusy, enter])
+
+  const retry = useCallback(() => void refresh(), [refresh])
 
   const value = useMemo<SessionValue>(
-    () => ({ status, user, offline, expired, signIn, signOut }),
-    [status, user, offline, expired, signIn, signOut],
+    () => ({ status, user, offline, expired, verified, failed, retry, signIn, signOut }),
+    [status, user, offline, expired, verified, failed, retry, signIn, signOut],
   )
 
   return (
@@ -214,6 +271,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       {children}
       <AccountSwitchDialog
         open={switching !== null}
+        busy={switchBusy}
+        error={switchError}
         onConfirm={() => void confirmSwitch()}
         onCancel={() => void signOut()}
       />

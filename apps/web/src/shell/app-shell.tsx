@@ -2,6 +2,7 @@ import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { LoginPage } from '../auth/login-page'
 import { useSession } from '../auth/session'
 import { t } from '../strings/pt-BR'
+import { Button } from '../ui/button'
 
 const items = [
   { to: '/', label: t.nav.today, exact: true },
@@ -18,9 +19,19 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 export function AppShell() {
-  const { status } = useSession()
+  const { status, failed, retry } = useSession()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   if (isPublicPath(pathname)) return <Outlet />
+  if (failed) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-surface px-6 text-center font-ui text-ink">
+        <div className="flex flex-col items-center gap-4">
+          <p role="alert">{t.auth.loadError}</p>
+          <Button onClick={retry}>{t.auth.retry}</Button>
+        </div>
+      </div>
+    )
+  }
   if (status === 'loading') {
     return (
       <div

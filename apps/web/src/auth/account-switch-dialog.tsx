@@ -5,10 +5,14 @@ import { Button, buttonClass } from '../ui/button'
 /** Outra conta entrando num aparelho ligado a uma conta diferente: só segue apagando ou cancela. */
 export function AccountSwitchDialog({
   open,
+  busy,
+  error,
   onConfirm,
   onCancel,
 }: {
   open: boolean
+  busy: boolean
+  error: boolean
   onConfirm(): void
   onCancel(): void
 }) {
@@ -26,9 +30,24 @@ export function AccountSwitchDialog({
           <AlertDialog.Description className="mb-5 text-ink-muted">
             {t.auth.switch.body}
           </AlertDialog.Description>
+          {error ? (
+            <p role="alert" className="mb-4 text-danger">
+              {t.auth.switch.error}
+            </p>
+          ) : null}
           <div className="flex justify-end gap-2">
-            <Button onClick={onCancel}>{t.auth.switch.cancel}</Button>
-            <AlertDialog.Action className={buttonClass('danger')} onClick={onConfirm}>
+            <Button disabled={busy} onClick={onCancel}>
+              {t.auth.switch.cancel}
+            </Button>
+            <AlertDialog.Action
+              className={buttonClass('danger')}
+              disabled={busy}
+              onClick={(e) => {
+                // Radix fecha ao clicar na ação; aqui quem fecha é o provedor, após apagar.
+                e.preventDefault()
+                onConfirm()
+              }}
+            >
               {t.auth.switch.confirm}
             </AlertDialog.Action>
           </div>

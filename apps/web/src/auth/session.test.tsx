@@ -8,7 +8,7 @@ import { t } from '../strings/pt-BR'
 import { makeTestCtx } from '../test-utils'
 import { ThemeProvider } from '../theme/theme-provider'
 import { authClient } from './auth-client'
-import { SESSION_KEY, SessionProvider } from './session'
+import { SESSION_KEY, SessionProvider, useSession } from './session'
 
 vi.mock('./auth-client', () => ({
   authClient: { signIn: { social: vi.fn(async () => ({})) }, signOut: vi.fn(async () => ({})) },
@@ -36,12 +36,18 @@ function stubNetwork(me: 'down' | 401 | { accountId: string; role: 'admin' | 'us
   return fetchMock
 }
 
+function VerifiedProbe() {
+  const { verified } = useSession()
+  return <output data-testid="verified">{String(verified)}</output>
+}
+
 function mount(ctx = makeTestCtx()) {
   setCtxForTests(ctx)
   const router = createAppRouter(createMemoryHistory({ initialEntries: ['/'] }))
   render(
     <ThemeProvider>
       <SessionProvider>
+        <VerifiedProbe />
         <RouterProvider router={router} />
       </SessionProvider>
     </ThemeProvider>,
@@ -147,5 +153,112 @@ describe('sessão', () => {
     mount()
     expect(await screen.findByRole('navigation')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  describe('abertura otimista com sessão gravada', () => {
+    function deferredMe() {
+      let resolve!: (r: Response) => void
+      const pending = new Promise<Response>((r) => {
+        resolve = r
+      })
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input)
+          if (url.endsWith('/api/me')) return pending
+          return new Response(JSON.stringify({ user: { name: 'Ana', email: 'ana@x.com' } }))
+        }),
+      )
+      return resolve
+    }
+
+    it('fetch que nunca responde: abre o app pela sessão gravada, sem login e sem verificar', async () => {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise<Response>(() => {})),
+      )
+      mount()
+      expect(await screen.findByRole('navigation')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.auth.signInGoogle })).not.toBeInTheDocument()
+      expect(screen.getByTestId('verified')).toHaveTextContent('false')
+    })
+
+    it('verified só vira true depois do /api/me confirmar', async () => {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+      const resolve = deferredMe()
+      const ctx = makeTestCtx()
+      await ctx.db.meta.put({ key: 'accountId', value: 'acc-A' })
+      mount(ctx)
+      await screen.findByRole('navigation')
+      expect(screen.getByTestId('verified')).toHaveTextContent('false')
+      resolve(new Response(JSON.stringify({ accountId: 'acc-A', role: 'user' })))
+      await waitFor(() => expect(screen.getByTestId('verified')).toHaveTextContent('true'))
+    })
+
+    it('401 tardio leva ao login e mantém os dados', async () => {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+      const resolve = deferredMe()
+      const ctx = makeTestCtx()
+      await ctx.db.meta.put({ key: 'accountId', value: 'acc-A' })
+      mount(ctx)
+      await screen.findByRole('navigation')
+      resolve(new Response('{}', { status: 401 }))
+      expect(await screen.findByRole('button', { name: t.auth.signInGoogle })).toBeInTheDocument()
+      expect((await ctx.db.meta.get('accountId'))?.value).toBe('acc-A')
+    })
+
+    it('conta diferente tardia bloqueia o app com o diálogo', async () => {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+      const resolve = deferredMe()
+      const ctx = makeTestCtx()
+      await ctx.db.meta.put({ key: 'accountId', value: 'acc-A' })
+      mount(ctx)
+      await screen.findByRole('navigation')
+      resolve(new Response(JSON.stringify({ accountId: 'acc-B', role: 'user' })))
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+      expect(screen.getByTestId('verified')).toHaveTextContent('false')
+    })
+
+    it('navigator.onLine falso: não consulta /api/me', async () => {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+      const fetchMock = stubNetwork({ accountId: 'acc-A', role: 'user' })
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      mount()
+      await screen.findByRole('navigation')
+      expect(fetchMock).not.toHaveBeenCalled()
+      vi.restoreAllMocks()
+    })
+  })
+
+  it('troca de conta: falha ao apagar mostra erro e reabilita; enquanto apaga, desabilita', async () => {
+    stubNetwork({ accountId: 'acc-B', role: 'user' })
+    const ctx = makeTestCtx()
+    await ctx.db.meta.put({ key: 'accountId', value: 'acc-A' })
+    let fail!: (e: Error) => void
+    vi.spyOn(ctx.db.notes, 'clear').mockImplementation(
+      () =>
+        new Promise<void>((_, rej) => {
+          fail = rej
+        }) as never,
+    )
+    mount(ctx)
+    await userEvent.click(await screen.findByRole('button', { name: t.auth.switch.confirm }))
+    expect(screen.getByRole('button', { name: t.auth.switch.confirm })).toBeDisabled()
+    expect(screen.getByRole('button', { name: t.auth.switch.cancel })).toBeDisabled()
+    fail(new Error('idb'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.auth.switch.error)
+    expect(screen.getByRole('button', { name: t.auth.switch.confirm })).toBeEnabled()
+  })
+
+  it('falha do IndexedDB na abertura: mostra erro com nova tentativa', async () => {
+    stubNetwork({ accountId: 'acc-B', role: 'user' })
+    const ctx = makeTestCtx()
+    vi.spyOn(ctx.db.meta, 'get').mockRejectedValueOnce(new Error('idb'))
+    mount(ctx)
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.auth.loadError)
+    await userEvent.click(screen.getByRole('button', { name: t.auth.retry }))
+    expect(await screen.findByRole('navigation')).toBeInTheDocument()
   })
 })

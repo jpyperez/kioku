@@ -1,6 +1,9 @@
 export const t = {
   auth: {
+    title: 'Kioku',
     loading: 'Abrindo o Kioku…',
+    loadError: 'Não foi possível abrir os dados deste aparelho.',
+    retry: 'Tentar de novo',
     tagline: 'Estude com repetição espaçada, onde estiver.',
     signInGoogle: 'Entrar com Google',
     signInError: 'Não foi possível entrar. Tente de novo.',
@@ -10,6 +13,7 @@ export const t = {
       title: 'Entrar com outra conta apaga os dados deste aparelho',
       body: 'Este aparelho guarda dados de outra conta. Para entrar com esta, eles serão apagados daqui. Isso não pode ser desfeito.',
       confirm: 'Apagar e entrar',
+      error: 'Não foi possível apagar os dados. Tente de novo.',
       cancel: 'Cancelar',
     },
   },

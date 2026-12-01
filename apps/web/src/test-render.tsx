@@ -13,6 +13,9 @@ export const signedInSession: SessionValue = {
   user: { name: 'Teste', email: 'teste@example.com', role: 'user' },
   offline: false,
   expired: false,
+  verified: true,
+  failed: false,
+  retry: () => {},
   signIn: async () => {},
   signOut: async () => {},
 }
