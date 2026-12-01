@@ -221,6 +221,19 @@ Responsável por — e coberto por testes antes do código:
 
 **Pós-MVP:** tema B2 · Mochi com mascote, imagens nos cartões (v1.1), convites por qualquer usuário, tempo real, swipe no mobile, i18n.
 
+### 12.1 Pendências herdadas do M0 (`@kioku/core`)
+
+**Entram no plano do M1:**
+- `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2.
+- Validar `rolloverHour` (faixa e inteiro).
+- Export CSV: guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`).
+- Tags com espaço (definir regra no parser/export).
+- Import CSV: decodificação Windows-1252 (Excel brasileiro).
+
+**Obrigatória no M2:** `sync-merge` precisa de `JSON.stringify` canônico (chaves ordenadas) no desempate do LWW.
+
+**Baixa prioridade:** cache dos `Intl` formatters, cloze multilinha, varredura mínima no streak, `onlyBuiltDependencies` inerte, migrar `recommended` do Biome para `preset` (aviso no CI).
+
 ## 13. Questões em aberto
 1. **Otimizador FSRS no navegador** — verificar disponibilidade de build WASM; senão, rodar no servidor. (Q28)
    - Candidato a validar no M4: `fsrs-browser` (fsrs-rs em WASM, disponível no npm).
