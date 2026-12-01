@@ -1,0 +1,234 @@
+# Kioku (記憶) — Especificação
+
+> Sistema pessoal de repetição espaçada, local-first, com foco em hábito.
+> Decisões consolidadas na sessão de 2026-12-01. Cada decisão referencia a pergunta de origem (Qn).
+
+---
+
+## 1. Visão
+
+- **O que é:** app de flashcards com repetição espaçada (FSRS-6), para uso pessoal sério e como peça de portfólio.
+- **Para quem:** começa pessoal; entrada de novos usuários **somente por convite**. Modelo de dados multiusuário desde o início. (Q1)
+- **Conteúdo:** uso geral — qualquer assunto. (Q2)
+- **Fora do escopo:** IA (geração/correção de cartões) (Q5), importação de Anki `.apkg` (Q6), imagens no MVP (Q31), XP/níveis/pontos (Q10).
+
+## 2. Fundamentos de aprendizagem
+
+- **Algoritmo:** FSRS-6 via biblioteca pronta (`ts-fsrs` 5.x — a 6.x trocou a API e traz FSRS-7; migrar depois é só reprocessar o log). Não reinventar. (Q4)
+- **Retenção alvo** padrão 90%, configurável.
+- **Log completo de revisões** desde o dia 1 — é a fonte da verdade e permite recalibrar parâmetros ou trocar de algoritmo. (Q4)
+- **Otimização de parâmetros** periódica (≈ a cada 1.000 revisões ou manual), no cliente via WASM se viável; senão no servidor. (Q28 — confirmar disponibilidade na implementação)
+- **Avaliação:** 4 botões (Errei / Difícil / Bom / Fácil), cada um exibindo o próximo intervalo. (Q13)
+- **Princípio inviolável:** nenhuma recompensa (sequência, conquista, meta) depende da *nota* dada — só do *trabalho feito*. Notas desonestas corrompem o FSRS. (Q10, Q21)
+- Boas práticas suportadas: cloze, cartões nos dois sentidos, detecção de *leeches*, limite de novos/dia.
+
+## 3. Conteúdo e cartões
+
+- **Nota → Cartões.** Uma `Note` tem tipo e campos; os `Card`s são derivados. (Q30)
+  - `basico`: frente → verso (1 cartão)
+  - `ida_e_volta`: 2 cartões
+  - `lacuna`: sintaxe `{{c1::texto}}`, `{{c1::texto::dica}}`; 1 cartão por índice cN
+- **Formato dos campos:** Markdown + KaTeX (fórmulas) + blocos de código com destaque de sintaxe. (Q12, Q30)
+- **Organização:** baralhos de **um nível** + **etiquetas** livres. (Q9)
+
+## 4. Telas (MVP)
+
+| Tela | Função |
+|---|---|
+| **Hoje** | Sequência, meta do dia, vencidos/novos por baralho, tempo estimado, calendário de atividade, botão Estudar |
+| **Revisão** | Um cartão por vez, foco total. Espaço = mostrar; 1–4 = avaliar; Esc = sair |
+| **Fim da sessão** | Momento de conclusão (carimbo), cartões, tempo, % lembrados, previsão de amanhã |
+| **Baralhos** | Lista e gestão de baralhos |
+| **Editor** | Criar/editar notas com prévia |
+| **Buscar** | Busca por texto, baralho, etiqueta, estado |
+| **Estatísticas** | Retenção real, previsão de carga 30 dias, calendário, conquistas |
+| **Ajustes** | Meta, retenção alvo, limite de novos, fuso e virada do dia, lembrete, convites (admin), importar/exportar |
+
+(Q8)
+
+## 5. Hábito (gamificação de retorno)
+
+Objetivo: fazer voltar todo dia. Sem XP. (Q10)
+
+### 5.1 Dia de estudo
+- O dia vira às **04:00** no fuso configurado (ajustável). (Q19)
+- Vale o **fuso salvo em Ajustes**, não o do aparelho; ao detectar fuso diferente, o app pergunta se quer atualizar. Cada dia é registrado pela data local do fuso vigente naquele momento — viagem nunca quebra nem duplica dia. (Q47)
+
+### 5.2 Meta diária e sequência
+- **Meta configurável:** revisar **N cartões** no dia, com a opção **"ou zerar os vencidos"** ligada ou desligada. Padrão: 20 cartões, opção ligada. (Q17)
+- **Zerar os vencidos** só vale com **≥1 revisão no dia** — um dia sem nada vencido e sem estudo não cumpre a meta.
+- **Vencido** = cartão já estudado (não novo) cujo `due` ≤ agora. Cartões novos e o limite de novos/dia não entram na conta.
+- **Dia cumprido:** quando a meta *em vigor naquele momento* é atingida, o cliente grava um `DayMark` (§8.4) para o dia de estudo. A sequência é calculada a partir dos `DayMark`s — mudar a meta depois **não reescreve** dias passados.
+- **Sequência:** número de dias de estudo consecutivos cumpridos ou protegidos (§5.3). Dia protegido **mantém** a sequência mas **não a incrementa**. Só dias passados são julgados: o dia de hoje ainda não cumprido nunca quebra a sequência nem consome proteção.
+
+### 5.3 Proteções da sequência (freezes)
+- Estoque **ilimitado**, mas ganho com **escalada geométrica ×3** sobre **dias cumpridos** (não corridos): (Q18, Q23)
+
+  | Proteção | Dias cumpridos adicionais | Acumulado |
+  |---|---|---|
+  | 1ª | 7 | 7 |
+  | 2ª | 21 | 28 |
+  | 3ª | 63 | 91 |
+  | 4ª | 189 | 280 |
+  | n-ésima | 7·3ⁿ⁻¹ | … |
+
+- Dia salvo por proteção **não conta** como dia cumprido para a escalada.
+- **Uso automático** no dia perdido.
+- Usar proteção **não reinicia** a escalada.
+- **Quebra real** (sem proteção disponível): sequência zera, estoque de proteções é perdido, escalada volta a 7.
+
+### 5.4 Calendário, conquistas e lembretes
+- Calendário de atividade (heatmap) das últimas semanas.
+- **Conquistas** poucas e discretas, só de constância (7/30/100/365 dias, 1.000/10.000 revisões), exibidas como carimbos. (Q21)
+- **Lembrete push** diário opcional, no horário escolhido, enviado **só se a meta não foi cumprida**. No iOS exige PWA instalado. (Q20)
+
+## 6. Importação e exportação
+
+### 6.1 CSV (conteúdo) — M1 (Q48–Q51)
+```
+frente;verso;tipo;baralho;etiquetas
+Qual organela produz ATP?;Mitocôndria;basico;Biologia;celula energia
+A {{c1::mitocôndria}} produz {{c2::ATP}};;lacuna;Biologia;celula
+犬;cachorro;ida_e_volta;Japonês N4;
+```
+- Cabeçalho obrigatório; só `frente` é coluna obrigatória.
+- Separador autodetectado: `;` `,` ou TAB. Aspas duplas para campos com quebra de linha/separador (RFC 4180).
+- `tipo` vazio → `basico`; `baralho` vazio → baralho escolhido na tela; etiquetas separadas por espaço.
+- Entrada por **arquivo ou colar texto**.
+- Fluxo: entrada → **prévia em tabela** com erros por linha → confirmar → criação em uma transação. Roda offline no cliente. Baralhos inexistentes são criados; linhas inválidas são puladas.
+- **Duplicados** (mesma frente normalizada — trim + case-insensitive — no mesmo baralho): **pular** por padrão; opções *atualizar* (preserva histórico) ou *criar mesmo assim*.
+- **Exportação CSV** no mesmo formato (round-trip via planilha). Sem histórico.
+
+### 6.2 Backup JSON — M1 (Q44)
+- Exporta/importa tudo: notas, baralhos, log de revisões, marcas de dia (`DayMark`), ajustes. Cartões não entram (são derivados das notas).
+- App solicita `navigator.storage.persist()`.
+
+## 7. Design system
+
+- **Estilo visual padrão: A1 · Washi** (decidido via companion visual, Q10):
+  - Editorial: papel creme, serifada no conteúdo, vermelho-tinta (朱) como destaque, neutros quentes, linhas finas, cantos discretos.
+  - Conclusão de sessão com carimbo *hanko*.
+  - **Escuro do A1 = inspirado no A2 · Sumi**: fundo nanquim, mincho/serifada, vermelho clareado para contraste AA. (Q53)
+- **Tema alternativo: B2 · Mochi** (pós-MVP, escolhível em Ajustes, salvo na conta e sincronizado). (Q52)
+  - Lúdico aconchegante (linha Noji): pastéis, tudo arredondado (botões em pílula), fonte arredondada (M PLUS Rounded 1c / Nunito), **mascote** que acompanha a sequência.
+  - Exige trabalho próprio: mascote com estados (feliz, dormindo, comemorando), paleta escura pastel, comemoração com mascote.
+  - **Textos idênticos** nos dois temas — tema muda só o visual.
+- **Arquitetura de temas desde o M1:**
+  - **Tokens em 3 camadas** (primitivos → semânticos → componente) como variáveis CSS; cada tema = um conjunto de valores (cores, fontes, raios, sombras, formas). (Q11)
+  - Componentes usam **somente tokens semânticos**, nunca valores crus.
+  - **Slots por tema** para o que não é token: `ThemeIllustration` (vazio no A1, mascote no B2) e `SessionCelebration` (hanko no A1, mascote no B2).
+  - `data-theme="washi|mochi"` + `data-mode="light|dark"` na raiz.
+- **Temas claro e escuro** desde o início. (Q11)
+- **Tipografia:** serifada para conteúdo (Source Serif 4 / Literata), sans para UI (Inter), mono para código. (Q12)
+- **Movimento:** discreto na revisão (150–200 ms), comemoração moderada no fim da sessão/meta; respeita `prefers-reduced-motion`. (Q14)
+- **Idioma:** UI em **português**, strings centralizadas para tradução futura. (Q15)
+- **Acessibilidade:** WCAG 2.2 AA — contraste nos dois temas, navegação total por teclado, foco visível, leitor de tela na Revisão. (Q16)
+- **Mobile:** botões grandes na base; sem swipe no MVP. **Desktop:** atalhos completos. (Q13)
+
+## 8. Arquitetura
+
+### 8.1 Visão geral
+```
+┌──────────────── kioku.hyoou.dev ────────────────┐
+│  web (PWA, Vite+React)          /api (Hono)      │
+│  ├─ UI                          ├─ auth (Better Auth)
+│  ├─ core (domínio puro)         ├─ sync (push/pull)
+│  └─ Dexie (IndexedDB) ◀─sync─▶  ├─ invites
+│                                 └─ cron push ──▶ Web Push
+└──────────────────────────────────────┬──────────┘
+                                       ▼
+                                 Neon Postgres
+```
+
+### 8.2 Decisões
+| Tema | Decisão |
+|---|---|
+| Modelo | **Local-first**: banco principal no aparelho (IndexedDB via Dexie); servidor sincroniza. (Q24) |
+| Front | TypeScript + Vite + React SPA, TanStack Router, vite-plugin-pwa. (Q26) |
+| UI | Tailwind CSS v4 + primitivos Radix sem estilo (padrão shadcn, copiados e restilizados). (Q33) |
+| Back | Hono na Vercel (functions), Postgres no Neon. (Q27) |
+| Monorepo | **pnpm** workspaces: `packages/core`, `apps/web`, `apps/api`. (Q29) |
+| Testes | Vitest com TDD no `core`; Playwright para E2E; GitHub Actions (lint, typecheck, testes). (Q36) |
+| Erros | Sentry (free) no web e api, sem conteúdo de cartões; sem analytics de rastreamento. (Q45) |
+| Repo | GitHub público, licença MIT, README em português; segredos só em env vars. (Q46) |
+
+### 8.3 Pacote `core` (domínio puro, sem I/O)
+Responsável por — e coberto por testes antes do código:
+- Wrapper do FSRS (agendar, prever intervalos, reconstruir estado a partir do log).
+- Geração de cartões a partir de notas (cloze parsing).
+- Dia de estudo (fuso + virada), meta, sequência, escalada de proteções, conquistas.
+- Merge de sincronização (LWW por registro, união de logs e marcas de dia).
+- Parser/serializador CSV e validação de linhas.
+
+### 8.4 Modelo de dados (Q34)
+| Entidade | Campos principais | Observação |
+|---|---|---|
+| `User` | id, email, name, role (`admin`/`user`) | |
+| `Invite` | id, tokenHash, createdBy, expiresAt, usedAt, usedBy, revokedAt | ver §9 |
+| `Deck` | id, userId, name, updatedAt, deletedAt | LWW por registro |
+| `Note` | id, userId, deckId, type, front (md), back (md), tags[], createdAt, updatedAt, deletedAt | LWW por registro |
+| `Card` | id = `noteId:ordinal`, noteId, ordinal (lado / cN) | **derivado da `Note`**, não persistido nem sincronizado |
+| `ReviewLog` | id, cardId, userId, rating, reviewedAt, durationMs, studyDay | **append-only**, fonte da verdade |
+| `DayMark` | id, userId, studyDay, goalMetAt | **append-only**; gravado quando a meta em vigor é cumprida (§5.2) |
+| `Settings` | userId, dailyGoal {target, orClearDue}, targetRetention, newPerDay, timezone, dayRolloverHour, reminderAt, fsrsParams, updatedAt | um registro por usuário, LWW por registro |
+| `PushSubscription` | id, userId, endpoint, keys, createdAt | um por aparelho (Q42) |
+
+- **IDs:** UUIDv7 gerados no cliente (offline + ordenáveis), **exceto `Card.id`**, que é determinístico (`noteId:ordinal`) para que dois aparelhos gerem o mesmo cartão. (Q34)
+- **Deleções:** soft delete (tombstones). Ao apagar, o cliente grava `deletedAt = updatedAt = agora`.
+- **Estado derivado (não sincroniza):** estado FSRS por cartão (recalculado do `ReviewLog`; pode ser cacheado localmente) e sequência/proteções (recalculadas dos `DayMark`s). Cartões de uma lacuna cujo `cN` foi removido somem; seus logs ficam guardados e voltam a valer se o `cN` reaparecer.
+
+### 8.5 Sincronização (Q25, Q35)
+- **Push/pull com cursor:** cliente envia fila de mudanças locais; recebe tudo após seu último cursor.
+- `ReviewLog` e `DayMark`: só crescem → merge = união por `id` (mesmo `id` com conteúdo diferente → vence o de maior `JSON.stringify`, para ser comutativo). Vários `DayMark`s no mesmo dia (dois aparelhos) contam como um dia só.
+- `Note`, `Deck` e `Settings`: **LWW por registro** — vence o maior `updatedAt`; empate → maior `JSON.stringify` do registro. **Tombstone vence:** se só um lado tem `deletedAt`, vence o lado apagado (sem desfazer exclusão no MVP); se ambos, aplica-se o LWW normal entre eles.
+- Estado FSRS e sequência **não sincronizam**: cada aparelho recalcula (log e `DayMark`s).
+- Gatilhos: abrir app, fim de sessão, intervalo de poucos minutos quando online. Sem websocket no MVP.
+
+## 9. Autenticação e convites (Q32, Q38, Q39)
+
+- **Better Auth** dentro do Hono, persistência no Neon.
+- Login: **link mágico por e-mail** (Resend, `noreply@kioku.hyoou.dev`) e **Google**. Sem senha. (Q41)
+- Cookie de sessão `SameSite=Lax`, mesma origem (`/api`). (Q40)
+- **Convites:**
+  - Só **admin** cria (tela em Ajustes).
+  - Link `kioku.hyoou.dev/convite/<token>`; só o **hash** do token é salvo.
+  - **Não preso a e-mail** — quem recebe cadastra qualquer e-mail.
+  - Validade **7 dias**; revogável; estados: pendente / usado / expirado / revogado.
+  - Consumido **somente quando o primeiro login completa** (magic link confirmado ou retorno do OAuth). Falha no meio do caminho mantém o convite válido.
+  - Sem convite válido, login só aceita contas existentes.
+- App funciona offline após o primeiro login.
+
+## 10. Notificações push (Q42)
+- Web Push padrão com chaves **VAPID** (sem Firebase).
+- **Vercel Cron de hora em hora**: seleciona usuários cujo horário de lembrete (no fuso deles) caiu nesta hora e que não cumpriram a meta; envia push; remove assinaturas expiradas (404/410).
+- O servidor sabe se a meta foi cumprida verificando se existe `DayMark` do dia (não precisa de FSRS no servidor). Depende de o `DayMark` estar sincronizado; se o aparelho estiver offline, pode haver lembrete "falso positivo" (aceitável).
+
+## 11. Infraestrutura e deploy (Q37, Q40)
+- **Vercel**: web estático + Hono como function, mesma origem `kioku.hyoou.dev` (`/api/*` via rewrites).
+- **DNS:** `hyoou.dev` está no **Cloudflare** → CNAME `kioku` → `cname.vercel-dns.com`, **proxy desligado** (DNS only). Registros SPF/DKIM do Resend também no Cloudflare.
+- **Neon**: branch de banco por PR (preview deployments).
+- Segredos: env vars da Vercel/GitHub Actions.
+
+## 12. Marcos (Q43)
+
+| Marco | Escopo | Pronto quando |
+|---|---|---|
+| **M0 · Fundação** | Monorepo pnpm, `core` com FSRS, cloze, dia de estudo, meta, sequência e proteções, conquistas, merge de sync (TDD), CSV parser, CI | testes do core verdes no CI |
+| **M1 · Offline, um aparelho** | Dexie, Baralhos, Editor, Revisão, Hoje, Fim da sessão, import/export CSV, backup JSON, PWA instalável | estudar de verdade no celular, offline |
+| **M2 · Contas e sync** | API Hono, Neon, Better Auth, convites, sincronização, deploy em kioku.hyoou.dev | dois aparelhos convergem após uso offline |
+| **M3 · Hábito** | Meta, sequência e proteções na UI, calendário, conquistas, Web Push + cron | lembrete chega e proteção é consumida corretamente |
+| **M4 · Estatísticas e acabamento** | Estatísticas, Busca, otimização de parâmetros FSRS, polimento do design system A1 (claro + escuro Sumi) | — |
+
+**Pós-MVP:** tema B2 · Mochi com mascote, imagens nos cartões (v1.1), convites por qualquer usuário, tempo real, swipe no mobile, i18n.
+
+## 13. Questões em aberto
+1. **Otimizador FSRS no navegador** — verificar disponibilidade de build WASM; senão, rodar no servidor. (Q28)
+
+## Apêndice — Referências da pesquisa
+- FSRS / open-spaced-repetition: https://github.com/open-spaced-repetition
+- Benchmark de algoritmos: https://expertium.github.io/Benchmark.html
+- História do FSRS: https://www.lesswrong.com/posts/G7fpGCi8r7nCKXsQk/the-history-of-fsrs-for-anki
+- KAR3L (escalonamento ciente de conteúdo): https://arxiv.org/pdf/2402.12291
+- LECTOR: https://arxiv.org/pdf/2508.03275
+- Memdora: https://arxiv.org/pdf/2607.25096
+- Interpretable Memory Models: https://arxiv.org/pdf/2610.10548
