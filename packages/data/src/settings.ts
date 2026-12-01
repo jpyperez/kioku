@@ -17,7 +17,8 @@ function validTimezone(tz: string): boolean {
   }
 }
 
-function validate(s: Settings): void {
+/** Lança `DataError('invalid_settings')` se algum valor estiver fora das regras. */
+export function validateSettings(s: Settings): void {
   if (!Number.isInteger(s.dayRolloverHour)) invalid('A hora de virada do dia deve ser um inteiro.')
   try {
     assertRolloverHour(s.dayRolloverHour)
@@ -68,7 +69,7 @@ export async function saveSettings(ctx: Ctx, patch: SettingsPatch): Promise<Sett
     userId: LOCAL_USER_ID,
     updatedAt: ctx.now(),
   }
-  validate(next)
+  validateSettings(next)
   await ctx.db.settings.put(next)
   return next
 }
