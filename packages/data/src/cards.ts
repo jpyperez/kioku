@@ -2,6 +2,7 @@ import {
   cardsForNote,
   createScheduler,
   type Note,
+  type ReviewLog,
   rebuildCardMemory,
   type Scheduler,
   type Settings,
@@ -24,6 +25,28 @@ export function schedulerFor(s: Settings): Scheduler {
 export function noteWriteTables(ctx: Ctx) {
   const { db } = ctx
   return [db.decks, db.notes, db.cardState, db.reviewLogs, db.settings]
+}
+
+/** Linha de `cardState` com a memória reconstruída a partir dos logs do cartão. */
+function buildRow(
+  scheduler: Scheduler,
+  note: Note,
+  ordinal: number,
+  id: string,
+  logs: ReviewLog[],
+  active: boolean,
+): CardStateRow {
+  const memory = rebuildCardMemory(scheduler, note.createdAt, logs)
+  return {
+    id,
+    noteId: note.id,
+    deckId: note.deckId,
+    ordinal,
+    memory,
+    due: memory.due.getTime(),
+    isNew: memory.state === STATE_NEW,
+    active,
+  }
 }
 
 /**
@@ -51,17 +74,7 @@ export async function reconcileNoteCards(ctx: Ctx, note: Note): Promise<void> {
     }
     scheduler ??= schedulerFor(await getSettings(ctx))
     const logs = await db.reviewLogs.where('cardId').equals(card.id).toArray()
-    const memory = rebuildCardMemory(scheduler, note.createdAt, logs)
-    out.push({
-      id: card.id,
-      noteId: note.id,
-      deckId: note.deckId,
-      ordinal: card.ordinal,
-      memory,
-      due: memory.due.getTime(),
-      isNew: memory.state === STATE_NEW,
-      active: true,
-    })
+    out.push(buildRow(scheduler, note, card.ordinal, card.id, logs, true))
   }
   for (const row of existing) {
     if (wantedIds.has(row.id)) continue
@@ -70,4 +83,38 @@ export async function reconcileNoteCards(ctx: Ctx, note: Note): Promise<void> {
     }
   }
   if (out.length > 0) await db.cardState.bulkPut(out)
+}
+
+/**
+ * Reconstrói o cache `cardState` do zero a partir das notas e do log de revisões, numa única
+ * transação. Cria uma linha por ordinal de cada nota (inclusive apagadas, `active = false`);
+ * `active` exige nota viva e baralho existente e não apagado. Logs sem ordinal correspondente
+ * ficam intactos e sem linha. Idempotente.
+ */
+export async function rebuildCardState(ctx: Ctx): Promise<{ cards: number }> {
+  const { db } = ctx
+  return db.transaction('rw', noteWriteTables(ctx), async () => {
+    const scheduler = schedulerFor(await getSettings(ctx))
+    const liveDecks = new Set(
+      (await db.decks.toArray()).filter((d) => d.deletedAt === null).map((d) => d.id),
+    )
+    const logsByCard = new Map<string, ReviewLog[]>()
+    await db.reviewLogs.each((l) => {
+      const list = logsByCard.get(l.cardId)
+      if (list) list.push(l)
+      else logsByCard.set(l.cardId, [l])
+    })
+    const rows: CardStateRow[] = []
+    for (const note of await db.notes.toArray()) {
+      const active = note.deletedAt === null && liveDecks.has(note.deckId)
+      for (const card of cardsForNote(note)) {
+        rows.push(
+          buildRow(scheduler, note, card.ordinal, card.id, logsByCard.get(card.id) ?? [], active),
+        )
+      }
+    }
+    await db.cardState.clear()
+    await db.cardState.bulkAdd(rows)
+    return { cards: rows.length }
+  })
 }
