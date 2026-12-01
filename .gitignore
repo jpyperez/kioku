@@ -3,3 +3,5 @@ dist/
 coverage/
 .superpowers/
 .env*
+test-results/
+playwright-report/
