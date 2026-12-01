@@ -1,9 +1,11 @@
 import {
+  type CsvColumn,
   type CsvError,
   type CsvRow,
   type Deck,
   decodeCsvBytes,
   findDuplicates,
+  type NoteType,
   normalizeFront,
   notesToCsv,
   parseCsv,
@@ -33,6 +35,8 @@ export interface CsvImportPlan {
   decksToCreate: string[]
   errors: CsvError[]
   options: CsvImportOptions
+  /** Colunas opcionais presentes no cabeçalho; o update só altera o que o arquivo traz. */
+  columns: CsvColumn[]
 }
 
 const dupKey = (deck: string, front: string) =>
@@ -55,7 +59,7 @@ export async function planCsvImport(
   options: CsvImportOptions,
 ): Promise<CsvImportPlan> {
   const text = typeof input === 'string' ? input : decodeCsvBytes(input)
-  const { rows, errors } = parseCsv(text)
+  const { rows, errors, columns } = parseCsv(text)
   const defaultDeck = options.defaultDeckName.trim()
   if (defaultDeck === '' && rows.some((r) => r.deck === null)) {
     throw new DataError('invalid_name', 'O nome do baralho padrão não pode ficar vazio.')
@@ -106,7 +110,7 @@ export async function planCsvImport(
     return { ...base, action: 'create' }
   })
 
-  return { items, decksToCreate, errors, options }
+  return { items, decksToCreate, errors, options, columns }
 }
 
 /** Aplica o plano numa única transação: qualquer falha desfaz tudo, inclusive baralhos novos. */
@@ -134,12 +138,13 @@ export async function applyCsvImport(
       if (item.action === 'skip') {
         result.skipped++
       } else if (item.action === 'update') {
-        // Substitui verso, tipo e etiquetas; mantém id, frente e histórico e reconcilia cartões.
-        await updateNote(ctx, item.existingNoteId ?? '', {
-          back: row.back,
-          type: row.type,
-          tags: row.tags,
-        })
+        // Substitui só o que o arquivo traz (verso, tipo, etiquetas); mantém id, frente e
+        // histórico e reconcilia cartões.
+        const patch: { back?: string; type?: NoteType; tags?: string[] } = {}
+        if (plan.columns.includes('verso')) patch.back = row.back
+        if (plan.columns.includes('tipo')) patch.type = row.type
+        if (plan.columns.includes('etiquetas')) patch.tags = row.tags
+        await updateNote(ctx, item.existingNoteId ?? '', patch)
         result.updated++
       } else {
         await createNote(ctx, {

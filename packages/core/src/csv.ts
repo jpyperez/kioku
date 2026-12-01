@@ -12,6 +12,9 @@ export interface CsvRow {
   tags: string[]
 }
 
+/** Colunas opcionais que o cabeçalho do arquivo pode trazer (além de `frente`). */
+export type CsvColumn = 'verso' | 'tipo' | 'baralho' | 'etiquetas'
+
 export interface CsvError {
   line: number
   message: string
@@ -66,7 +69,11 @@ function unescapeFormula(s: string): string {
   return /^'+[=+\-@\t\r]/.test(s) ? s.slice(1) : s
 }
 
-export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
+export function parseCsv(text: string): {
+  rows: CsvRow[]
+  errors: CsvError[]
+  columns: CsvColumn[]
+} {
   const src = text.startsWith('\uFEFF') ? text.slice(1) : text
   const records: { line: number; fields: string[]; bad: boolean }[] = []
   const errors: CsvError[] = []
@@ -95,17 +102,26 @@ export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
   })
 
   const [header, ...body] = records
-  if (!header || header.bad) return { rows: [], errors }
+  if (!header || header.bad) return { rows: [], errors, columns: [] }
 
   const cols = header.fields.map((h) => h.trim().toLowerCase())
   const idx = (name: string) => cols.indexOf(name)
   const iFront = idx('frente')
   if (iFront < 0)
-    return { rows: [], errors: [{ line: 1, message: 'Cabeçalho sem a coluna "frente"' }] }
+    return {
+      rows: [],
+      errors: [{ line: 1, message: 'Cabeçalho sem a coluna "frente"' }],
+      columns: [],
+    }
   const iBack = idx('verso')
   const iType = idx('tipo')
   const iDeck = idx('baralho')
   const iTags = idx('etiquetas')
+  const columns: CsvColumn[] = []
+  if (iBack >= 0) columns.push('verso')
+  if (iType >= 0) columns.push('tipo')
+  if (iDeck >= 0) columns.push('baralho')
+  if (iTags >= 0) columns.push('etiquetas')
   const get = (fields: string[], i: number) => (i < 0 ? '' : (fields[i] ?? ''))
 
   const rows: CsvRow[] = []
@@ -137,7 +153,7 @@ export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
     })
   }
   errors.sort((a, b) => a.line - b.line)
-  return { rows, errors }
+  return { rows, errors, columns }
 }
 
 export function findDuplicates(

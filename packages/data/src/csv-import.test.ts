@@ -165,6 +165,31 @@ describe('planCsvImport + applyCsvImport', () => {
       expect(rows.find((r) => r.ordinal === 0)?.memory.reps).toBe(1)
     })
 
+    it('update: CSV só com frente;verso mantém tipo, etiquetas e cartões; só o verso muda', async () => {
+      const ctx = createTestCtx()
+      const deck = await createDeck(ctx, 'Bio')
+      const note = await createNote(ctx, {
+        deckId: deck.id,
+        type: 'ida_e_volta',
+        front: 'Célula',
+        back: 'velho',
+        tags: ['a', 'b'],
+      })
+      const plan = await planCsvImport(
+        ctx,
+        'frente;verso\nCélula;novo\n',
+        opts({ defaultDeckName: 'Bio', duplicates: 'update' }),
+      )
+      await applyCsvImport(ctx, plan)
+      expect(await getNote(ctx, note.id)).toMatchObject({
+        back: 'novo',
+        type: 'ida_e_volta',
+        tags: ['a', 'b'],
+      })
+      const rows = await ctx.db.cardState.where('noteId').equals(note.id).toArray()
+      expect(rows.filter((r) => r.active)).toHaveLength(2)
+    })
+
     it('create: cria outra nota mesmo assim', async () => {
       const { ctx, csv } = await setupExisting()
       const plan = await planCsvImport(ctx, csv, opts({ duplicates: 'create' }))

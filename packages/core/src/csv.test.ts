@@ -52,6 +52,7 @@ test('cabeçalho sem frente', () => {
   expect(parseCsv('pergunta;resposta\na;b')).toEqual({
     rows: [],
     errors: [{ line: 1, message: 'Cabeçalho sem a coluna "frente"' }],
+    columns: [],
   })
 })
 
@@ -138,6 +139,7 @@ test('cabeçalho com aspas quebradas não promove a linha seguinte a cabeçalho'
   expect(parseCsv('"frente;verso\na;b')).toEqual({
     rows: [],
     errors: [{ line: 1, message: 'Aspas não fechadas' }],
+    columns: [],
   })
 })
 
@@ -212,4 +214,16 @@ describe('escape simétrico de fórmulas', () => {
       items.map((i) => [i.back, i.deck, i.tags]),
     )
   })
+})
+
+test('columns informa quais colunas opcionais existem no cabeçalho', () => {
+  expect(parseCsv('frente;verso\na;b').columns).toEqual(['verso'])
+  expect(parseCsv('Frente;ETIQUETAS;Tipo;baralho;verso\na;x;basico;d;b').columns.sort()).toEqual([
+    'baralho',
+    'etiquetas',
+    'tipo',
+    'verso',
+  ])
+  expect(parseCsv('frente\na').columns).toEqual([])
+  expect(parseCsv('verso\na').columns).toEqual([])
 })
