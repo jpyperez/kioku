@@ -5,5 +5,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
     setupFiles: ['fake-indexeddb/auto'],
+    // Cada arquivo sobe um PGlite e aplica as migrações; em paralelo o primeiro teste passa de 5 s.
+    testTimeout: 30_000,
   },
 })

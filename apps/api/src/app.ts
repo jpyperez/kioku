@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Db } from './db/client'
+import { inviteAcceptRoute, inviteAdminRoutes } from './routes/invites'
 import { applySync } from './sync/handler'
 import { syncRequestSchema } from './sync/schemas'
 
@@ -15,7 +16,9 @@ export interface AuthPort {
 export interface AppDeps {
   db: Db
   auth: AuthPort
-  env: { adminEmail: string }
+  /** Better Auth (`auth.handler`); sem ele `/api/auth/*` não é montado (harness). */
+  authHandler?: (req: Request) => Promise<Response>
+  env: { adminEmail: string; baseUrl: string }
 }
 
 type Env = { Variables: { user: AuthUser } }
@@ -24,6 +27,11 @@ export function createApp(deps: AppDeps): Hono {
   const api = new Hono<Env>()
 
   api.get('/health', (c) => c.json({ ok: true }))
+
+  // Rotas públicas precisam vir antes do grupo protegido: o middleware dele é `use('*')` em '/'.
+  const authHandler = deps.authHandler
+  if (authHandler) api.on(['GET', 'POST'], '/auth/*', (c) => authHandler(c.req.raw))
+  api.route('/', inviteAcceptRoute(deps.db))
 
   const protectedApi = new Hono<Env>()
   protectedApi.use('*', async (c, next) => {
@@ -53,6 +61,7 @@ export function createApp(deps: AppDeps): Hono {
       return c.json({ error: 'server' }, 500)
     }
   })
+  protectedApi.route('/', inviteAdminRoutes(deps.db, deps.env.baseUrl))
   api.route('/', protectedApi)
 
   return new Hono().route('/api', api)

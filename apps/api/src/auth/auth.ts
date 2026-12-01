@@ -1,0 +1,97 @@
+import { randomUUID } from 'node:crypto'
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { eq } from 'drizzle-orm'
+import type { AuthPort } from '../app'
+import type { Db } from '../db/client'
+import * as schema from '../db/schema'
+import { claimInvite, findUsableInvite, releaseInvite } from './invites'
+
+export const INVITE_COOKIE = 'kioku_invite'
+
+export interface AuthEnv {
+  secret: string
+  baseUrl: string
+  googleClientId: string
+  googleClientSecret: string
+  adminEmail: string
+}
+
+/**
+ * Better Auth com Google e o portão de convites (spec §5.1, §9).
+ *
+ * Criação de usuário (`databaseHooks.user.create.before`):
+ * - e-mail igual a `adminEmail` (sem diferenciar caixa) → `admin`, sem convite;
+ * - senão o cookie `kioku_invite` precisa trazer um convite usável, que é reservado
+ *   atomicamente (`claimInvite`) para o id do usuário que vai ser criado → `user`;
+ * - senão recusa com `signup_requires_invite`.
+ * Se a gravação do usuário falhar depois da reserva, o hook `after` do endpoint devolve o convite.
+ * Usuário já existente não passa por aqui, então entra sem convite.
+ */
+export function createAuth(deps: { db: Db; env: AuthEnv }) {
+  const { db, env } = deps
+  const adminEmail = env.adminEmail.trim().toLowerCase()
+  // Reserva feita nesta requisição: { convite, id do usuário que seria criado }.
+  const reservations = new WeakMap<Request, { inviteId: string; userId: string }>()
+
+  return betterAuth({
+    secret: env.secret,
+    baseURL: env.baseUrl,
+    database: drizzleAdapter(db, { provider: 'pg', schema }),
+    socialProviders: {
+      google: { clientId: env.googleClientId, clientSecret: env.googleClientSecret },
+    },
+    user: {
+      additionalFields: {
+        role: { type: 'string', required: true, defaultValue: 'user', input: false },
+      },
+    },
+    advanced: { defaultCookieAttributes: { sameSite: 'lax' } },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (newUser, ctx) => {
+            if (adminEmail !== '' && newUser.email.toLowerCase() === adminEmail) {
+              return { data: { ...newUser, role: 'admin' } }
+            }
+            const token = ctx?.getCookie(INVITE_COOKIE)
+            const invite = token ? await findUsableInvite(db, token) : null
+            const userId = randomUUID()
+            if (!invite || !(await claimInvite(db, invite.id, userId))) {
+              throw new APIError('FORBIDDEN', {
+                code: 'signup_requires_invite',
+                message: 'Cadastro só com convite válido.',
+              })
+            }
+            if (ctx?.request) reservations.set(ctx.request, { inviteId: invite.id, userId })
+            return { data: { ...newUser, id: userId, role: 'user' } }
+          },
+        },
+      },
+    },
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        const reserved = ctx.request ? reservations.get(ctx.request) : undefined
+        if (!reserved) return
+        const [created] = await db
+          .select({ id: schema.user.id })
+          .from(schema.user)
+          .where(eq(schema.user.id, reserved.userId))
+        if (!created) await releaseInvite(db, reserved.inviteId, reserved.userId)
+      }),
+    },
+  })
+}
+
+export type Auth = ReturnType<typeof createAuth>
+
+export function authPortFor(auth: Auth): AuthPort {
+  return {
+    async userFor(req) {
+      const session = await auth.api.getSession({ headers: req.headers })
+      if (!session) return null
+      return { id: session.user.id, role: session.user.role === 'admin' ? 'admin' : 'user' }
+    },
+  }
+}

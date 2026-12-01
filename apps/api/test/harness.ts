@@ -9,7 +9,9 @@ import * as schema from '../src/db/schema'
 
 export const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url))
 
-export async function createTestApp(): Promise<{
+export async function createTestApp(
+  opts: { authHandler?: (req: Request) => Promise<Response> } = {},
+): Promise<{
   app: Hono
   db: Db
   asUser(
@@ -28,7 +30,12 @@ export async function createTestApp(): Promise<{
       return { id, role: req.headers.get('x-test-role') === 'admin' ? 'admin' : 'user' }
     },
   }
-  const app = createApp({ db, auth, env: { adminEmail: 'admin@example.test' } })
+  const app = createApp({
+    db,
+    auth,
+    ...(opts.authHandler ? { authHandler: opts.authHandler } : {}),
+    env: { adminEmail: 'admin@example.test', baseUrl: 'https://kioku.test' },
+  })
 
   return {
     app,

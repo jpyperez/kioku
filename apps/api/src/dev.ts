@@ -4,13 +4,18 @@ import { serve } from '@hono/node-server'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import { type AuthPort, createApp } from './app'
-import { createDb, type Db } from './db/client'
+import type { Db } from './db/client'
 import * as schema from './db/schema'
 
-// Servidor local. Sem DATABASE_URL usa PGlite em arquivo (apps/api/.dev-db).
-// A autenticação real chega na Task 8; por ora o usuário de dev vem de `x-dev-user`.
+// Servidor local SÓ de desenvolvimento: PGlite em arquivo (apps/api/.dev-db) e um usuário falso
+// (admin) vindo de `x-dev-user`. Nunca importar em código de produção. Como a autenticação é
+// falsa, ele se recusa a subir com DATABASE_URL para nunca expor um banco real.
+if (process.env.DATABASE_URL) {
+  console.error('dev.ts usa autenticação falsa: remova DATABASE_URL para subir o servidor local.')
+  process.exit(1)
+}
+
 async function openDb(): Promise<Db> {
-  if (process.env.DATABASE_URL) return createDb(process.env.DATABASE_URL)
   const pg = drizzle({
     client: new PGlite(fileURLToPath(new URL('../.dev-db', import.meta.url))),
     schema,
@@ -29,8 +34,9 @@ const auth: AuthPort = {
 const app = createApp({
   db: await openDb(),
   auth,
-  env: { adminEmail: process.env.ADMIN_EMAIL ?? 'admin@example.test' },
+  env: { adminEmail: 'admin@example.test', baseUrl: 'http://localhost:5173' },
 })
-serve({ fetch: app.fetch, port: 8787 }, (info) => {
+// Só na interface local: o usuário falso não pode ficar exposto na rede.
+serve({ fetch: app.fetch, port: 8787, hostname: '127.0.0.1' }, (info) => {
   console.log(`api em http://localhost:${info.port}`)
 })
