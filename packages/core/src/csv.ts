@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import { clozeIndices } from './notes'
+import { normalizeTags } from './tags'
 import type { NoteType } from './types'
 
 export interface CsvRow {
@@ -10,6 +11,9 @@ export interface CsvRow {
   deck: string | null
   tags: string[]
 }
+
+/** Colunas opcionais que o cabeçalho do arquivo pode trazer (além de `frente`). */
+export type CsvColumn = 'verso' | 'tipo' | 'baralho' | 'etiquetas'
 
 export interface CsvError {
   line: number
@@ -60,7 +64,16 @@ const PAPA_ERRORS: Record<string, string> = {
   InvalidQuotes: 'Aspas mal formadas',
 }
 
-export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
+/** Remove um `'` inicial que o export pôs antes de gatilho de fórmula (ou de `'` + gatilho). */
+function unescapeFormula(s: string): string {
+  return /^'+[=+\-@\t\r]/.test(s) ? s.slice(1) : s
+}
+
+export function parseCsv(text: string): {
+  rows: CsvRow[]
+  errors: CsvError[]
+  columns: CsvColumn[]
+} {
   const src = text.startsWith('\uFEFF') ? text.slice(1) : text
   const records: { line: number; fields: string[]; bad: boolean }[] = []
   const errors: CsvError[] = []
@@ -89,23 +102,32 @@ export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
   })
 
   const [header, ...body] = records
-  if (!header || header.bad) return { rows: [], errors }
+  if (!header || header.bad) return { rows: [], errors, columns: [] }
 
   const cols = header.fields.map((h) => h.trim().toLowerCase())
   const idx = (name: string) => cols.indexOf(name)
   const iFront = idx('frente')
   if (iFront < 0)
-    return { rows: [], errors: [{ line: 1, message: 'Cabeçalho sem a coluna "frente"' }] }
+    return {
+      rows: [],
+      errors: [{ line: 1, message: 'Cabeçalho sem a coluna "frente"' }],
+      columns: [],
+    }
   const iBack = idx('verso')
   const iType = idx('tipo')
   const iDeck = idx('baralho')
   const iTags = idx('etiquetas')
+  const columns: CsvColumn[] = []
+  if (iBack >= 0) columns.push('verso')
+  if (iType >= 0) columns.push('tipo')
+  if (iDeck >= 0) columns.push('baralho')
+  if (iTags >= 0) columns.push('etiquetas')
   const get = (fields: string[], i: number) => (i < 0 ? '' : (fields[i] ?? ''))
 
   const rows: CsvRow[] = []
   for (const { line, fields, bad } of body) {
     if (bad) continue
-    const front = get(fields, iFront)
+    const front = unescapeFormula(get(fields, iFront))
     if (front.trim() === '') {
       errors.push({ line, message: 'Frente vazia' })
       continue
@@ -120,20 +142,18 @@ export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
       errors.push({ line, message: 'Lacuna sem {{c1::...}}' })
       continue
     }
-    const deck = get(fields, iDeck).trim()
+    const deck = unescapeFormula(get(fields, iDeck)).trim()
     rows.push({
       line,
       front,
-      back: get(fields, iBack),
+      back: unescapeFormula(get(fields, iBack)),
       type,
       deck: deck === '' ? null : deck,
-      tags: get(fields, iTags)
-        .split(/\s+/)
-        .filter((t) => t !== ''),
+      tags: normalizeTags(unescapeFormula(get(fields, iTags)).split(/\s+/)),
     })
   }
   errors.sort((a, b) => a.line - b.line)
-  return { rows, errors }
+  return { rows, errors, columns }
 }
 
 export function findDuplicates(
@@ -155,7 +175,8 @@ export function findDuplicates(
   return out
 }
 
-function csvField(s: string): string {
+function csvField(raw: string): string {
+  const s = /^'*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
   return /[;"\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
 }
 

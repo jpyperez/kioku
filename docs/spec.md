@@ -223,12 +223,7 @@ Responsável por — e coberto por testes antes do código:
 
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 
-**Entram no plano do M1:**
-- `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2.
-- Validar `rolloverHour` (faixa e inteiro).
-- Export CSV: guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`).
-- Tags com espaço (definir regra no parser/export).
-- Import CSV: decodificação Windows-1252 (Excel brasileiro).
+**Concluídas no M1a (2026-12-01):** `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2; validar `rolloverHour` (faixa e inteiro); export CSV com guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`); tags com espaço (regra no parser/export); import CSV com decodificação Windows-1252 (Excel brasileiro).
 
 **Obrigatória no M2:** `sync-merge` precisa de `JSON.stringify` canônico (chaves ordenadas) no desempate do LWW.
 
