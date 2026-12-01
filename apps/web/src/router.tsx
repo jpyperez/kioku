@@ -3,9 +3,9 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  Outlet,
   type RouterHistory,
 } from '@tanstack/react-router'
+import { AppShell } from './shell/app-shell'
 import { t } from './strings/pt-BR'
 
 function Placeholder({ title }: { title: string }) {
@@ -16,7 +16,7 @@ function Placeholder({ title }: { title: string }) {
   )
 }
 
-const rootRoute = createRootRoute({ component: () => <Outlet /> })
+const rootRoute = createRootRoute({ component: AppShell })
 
 const todayRoute = createRoute({
   getParentRoute: () => rootRoute,

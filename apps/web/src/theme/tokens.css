@@ -1,0 +1,56 @@
+/* Camada 1: primitivos Washi (papel, tinta, vermelho-tinta). Só aqui existem cores cruas. */
+:root {
+  --wa-paper: #f6efe0;
+  --wa-paper-raised: #fffaf0;
+  --wa-ink: #2b2420;
+  --wa-ink-soft: #6a5b4d;
+  --wa-rule: #8c7b62;
+  --wa-vermilion: #b23a2e;
+  --wa-vermilion-ink: #fffaf0;
+  --wa-danger: #a32a1f;
+
+  --wa-sumi: #1b1816;
+  --wa-sumi-raised: #26211e;
+  --wa-sumi-ink: #f1e8d6;
+  --wa-sumi-soft: #b9ad98;
+  --wa-sumi-rule: #7d7262;
+  --wa-sumi-vermilion: #e4786a;
+  --wa-sumi-vermilion-ink: #1b1816;
+  --wa-sumi-danger: #f08a7c;
+
+  --font-content-stack: "Source Serif 4 Variable", Georgia, serif;
+  --font-ui-stack: "Inter Variable", system-ui, sans-serif;
+  --font-mono-stack: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+/* Camada 2: semânticos por tema e modo. Componentes só usam estes. */
+[data-theme="washi"][data-mode="light"] {
+  color-scheme: light;
+  --k-surface: var(--wa-paper);
+  --k-surface-raised: var(--wa-paper-raised);
+  --k-ink: var(--wa-ink);
+  --k-ink-muted: var(--wa-ink-soft);
+  --k-line: var(--wa-rule);
+  --k-accent: var(--wa-vermilion);
+  --k-accent-ink: var(--wa-vermilion-ink);
+  --k-focus: var(--wa-vermilion);
+  --k-danger: var(--wa-danger);
+}
+
+[data-theme="washi"][data-mode="dark"] {
+  color-scheme: dark;
+  --k-surface: var(--wa-sumi);
+  --k-surface-raised: var(--wa-sumi-raised);
+  --k-ink: var(--wa-sumi-ink);
+  --k-ink-muted: var(--wa-sumi-soft);
+  --k-line: var(--wa-sumi-rule);
+  --k-accent: var(--wa-sumi-vermilion);
+  --k-accent-ink: var(--wa-sumi-vermilion-ink);
+  --k-focus: var(--wa-sumi-vermilion);
+  --k-danger: var(--wa-sumi-danger);
+}
+
+[data-theme="washi"] {
+  --k-radius-control: 0.5rem;
+  --k-radius-card: 0.875rem;
+}

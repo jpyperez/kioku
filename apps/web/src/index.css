@@ -1,0 +1,39 @@
+@import "./fonts.css";
+@import "./theme/tokens.css";
+@import "tailwindcss";
+
+@theme inline {
+  --color-surface: var(--k-surface);
+  --color-surface-raised: var(--k-surface-raised);
+  --color-ink: var(--k-ink);
+  --color-ink-muted: var(--k-ink-muted);
+  --color-line: var(--k-line);
+  --color-accent: var(--k-accent);
+  --color-accent-ink: var(--k-accent-ink);
+  --color-focus: var(--k-focus);
+  --color-danger: var(--k-danger);
+  --font-content: var(--font-content-stack);
+  --font-ui: var(--font-ui-stack);
+  --font-mono: var(--font-mono-stack);
+  --radius-control: var(--k-radius-control);
+  --radius-card: var(--k-radius-card);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--k-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
