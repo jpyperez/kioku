@@ -6,6 +6,7 @@ import { t } from '../../strings/pt-BR'
 import { type ThemeMode, useTheme } from '../../theme/theme-provider'
 import { Button } from '../../ui/button'
 import { downloadText } from '../../ui/download'
+import { AccountSection } from './account-section'
 import { BackupSection } from './backup-section'
 import { CsvImportDialog } from './csv-import-dialog'
 
@@ -90,6 +91,8 @@ export function SettingsPage() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 p-4">
       <h1 className="font-content text-2xl font-semibold">{t.settings.title}</h1>
+
+      <AccountSection />
 
       <section className="flex flex-col gap-4" aria-labelledby="sec-study">
         <h2 id="sec-study" className="font-content text-xl">

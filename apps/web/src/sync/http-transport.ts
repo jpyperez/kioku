@@ -1,0 +1,66 @@
+import { SyncError, type SyncTransport } from '@kioku/data'
+
+const ME_TIMEOUT_MS = 4000
+const SYNC_TIMEOUT_MS = 30_000
+
+/**
+ * Pedido com tempo limite. `AbortSignal.timeout` não existe em Safari antigo, por isso o
+ * `AbortController` + `setTimeout`. O relógio cobre também a leitura do corpo.
+ * Falha de rede ou estouro do tempo → `network`; 401 → `unauthorized`; outro status fora de 2xx
+ * ou corpo ilegível → `server`. Nunca põe URL, corpo ou pilha na mensagem do erro.
+ */
+async function request<T>(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<T> {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), timeoutMs)
+  try {
+    let res: Response
+    try {
+      res = await fetchImpl(url, { ...init, credentials: 'same-origin', signal: ctl.signal })
+    } catch {
+      throw new SyncError('network')
+    }
+    if (res.status === 401) throw new SyncError('unauthorized')
+    if (!res.ok) throw new SyncError('server')
+    try {
+      return (await res.json()) as T
+    } catch {
+      throw new SyncError(ctl.signal.aborted ? 'network' : 'server')
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export function createHttpTransport(
+  fetchImpl: typeof fetch = (...a) => fetch(...a),
+): SyncTransport {
+  return {
+    async me() {
+      const body = await request<{ accountId?: unknown }>(
+        fetchImpl,
+        '/api/me',
+        { method: 'GET' },
+        ME_TIMEOUT_MS,
+      )
+      if (typeof body.accountId !== 'string') throw new SyncError('server')
+      return { accountId: body.accountId }
+    },
+    sync(req) {
+      return request(
+        fetchImpl,
+        '/api/sync',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(req),
+        },
+        SYNC_TIMEOUT_MS,
+      )
+    },
+  }
+}

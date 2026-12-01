@@ -5,6 +5,7 @@ import './index.css'
 import { SessionProvider } from './auth/session'
 import { registerServiceWorker, requestPersistentStorage } from './pwa/register'
 import { router } from './router'
+import { SyncProvider } from './sync/sync-provider'
 import { ThemeProvider } from './theme/theme-provider'
 
 const root = document.getElementById('root')
@@ -13,7 +14,9 @@ createRoot(root).render(
   <StrictMode>
     <ThemeProvider>
       <SessionProvider>
-        <RouterProvider router={router} />
+        <SyncProvider>
+          <RouterProvider router={router} />
+        </SyncProvider>
       </SessionProvider>
     </ThemeProvider>
   </StrictMode>,

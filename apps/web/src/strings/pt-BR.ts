@@ -131,6 +131,24 @@ export const t = {
       exportBackup: 'Exportar backup',
       importBackup: 'Importar backup',
     },
+    account: {
+      heading: 'Conta e sincronização',
+      signOut: 'Sair',
+      neverSynced: 'Ainda não sincronizado',
+      lastSync: (when: string) => `Última sincronização: ${when}`,
+      pending: (n: number) =>
+        n === 0
+          ? 'Nada pendente'
+          : `${n} ${n === 1 ? 'alteração pendente' : 'alterações pendentes'}`,
+      syncNow: 'Sincronizar agora',
+      syncing: 'Sincronizando…',
+      offline: 'Sem conexão. Tentaremos de novo quando voltar.',
+      error: 'Não foi possível sincronizar agora. Tente de novo mais tarde.',
+      unauthorized:
+        'Sua sessão expirou. Entre de novo para voltar a sincronizar; seus dados neste aparelho continuam aqui.',
+      signInAgain: 'Entrar de novo',
+      mismatch: 'Este aparelho guarda dados de outra conta, por isso não sincroniza.',
+    },
     appearance: {
       heading: 'Aparência',
       theme: 'Tema',

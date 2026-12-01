@@ -14,6 +14,16 @@ test('cria baralho e nota, estuda, vê o fim da sessão e reabre offline', async
   await page.route('**/api/me', (route) =>
     route.fulfill({ json: { accountId: 'e2e', role: 'user' } }),
   )
+  await page.route('**/api/sync', (route) =>
+    route.fulfill({
+      json: {
+        accountId: 'e2e',
+        changes: { decks: [], notes: [], reviewLogs: [], dayMarks: [], settings: null },
+        nextCursor: 0,
+        hasMore: false,
+      },
+    }),
+  )
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ json: { user: { name: 'E2E', email: 'e2e@example.com' } } }),
   )
