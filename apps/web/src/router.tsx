@@ -63,7 +63,7 @@ const settingsRoute = createRoute({
 
 function DeckNotesRoute() {
   const { deckId } = deckRoute.useParams()
-  return <DeckNotesPage deckId={deckId} />
+  return <DeckNotesPage key={deckId} deckId={deckId} />
 }
 
 function NewNotePage() {

@@ -11,7 +11,8 @@ export function setCtxForTests(c: Ctx): void {
 
 /**
  * Assina `query` reativamente. Devolve `undefined` até a primeira leitura. Reassina quando a aba
- * volta a ficar visível, para recalcular o que depende do relógio (virada do dia).
+ * volta a ficar visível, para recalcular o que depende do relógio (virada do dia). A query é lida
+ * por ref: se ela depende de props (ex.: id da rota), dê `key` ao componente para reassinar.
  */
 export function useLiveData<T>(query: (ctx: Ctx) => Promise<T>): T | undefined {
   const [data, setData] = useState<T | undefined>(undefined)
