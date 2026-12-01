@@ -9,6 +9,7 @@ import { downloadText } from '../../ui/download'
 import { AccountSection } from './account-section'
 import { BackupSection } from './backup-section'
 import { CsvImportDialog } from './csv-import-dialog'
+import { InvitesSection } from './invites-section'
 
 const inputClass =
   'min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus'
@@ -93,6 +94,8 @@ export function SettingsPage() {
       <h1 className="font-content text-2xl font-semibold">{t.settings.title}</h1>
 
       <AccountSection />
+
+      <InvitesSection />
 
       <section className="flex flex-col gap-4" aria-labelledby="sec-study">
         <h2 id="sec-study" className="font-content text-xl">

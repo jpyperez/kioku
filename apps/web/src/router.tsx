@@ -8,6 +8,7 @@ import {
 import { DeckNotesPage } from './features/decks/deck-notes-page'
 import { DecksPage } from './features/decks/decks-page'
 import { NoteEditor } from './features/editor/note-editor'
+import { InvitePage } from './features/invite/invite-page'
 import { ReviewPage } from './features/review/review-page'
 import { SettingsPage } from './features/settings/settings-page'
 import { TodayPage } from './features/today/today-page'
@@ -64,6 +65,17 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 })
 
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/convite/$token',
+  component: InviteRoute,
+})
+
+function InviteRoute() {
+  const { token } = inviteRoute.useParams()
+  return <InvitePage key={token} token={token} />
+}
+
 function DeckNotesRoute() {
   const { deckId } = deckRoute.useParams()
   return <DeckNotesPage key={deckId} deckId={deckId} />
@@ -92,6 +104,7 @@ export const routeTree = rootRoute.addChildren([
   noteRoute,
   reviewRoute,
   settingsRoute,
+  inviteRoute,
 ])
 
 export function createAppRouter(history?: RouterHistory) {

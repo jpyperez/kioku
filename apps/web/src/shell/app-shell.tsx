@@ -11,7 +11,7 @@ const items = [
   { to: '/ajustes', label: t.nav.settings, exact: false },
 ] as const
 
-/** Rotas que abrem sem login (ex.: o convite, quando existir). */
+/** Rotas que abrem sem login (o convite). */
 const publicPrefixes = ['/convite/']
 
 export function isPublicPath(pathname: string): boolean {
