@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { addDays, daysBetween, studyDayStart, toStudyDay } from './study-day'
+import type { StudyDay } from './types'
 
 const SP = 'America/Sao_Paulo'
 const NY = 'America/New_York'
@@ -28,4 +29,31 @@ test('aritmética de dias atravessa mês e ano', () => {
 test('studyDayStart é o instante das 04:00 locais', () => {
   expect(studyDayStart('2026-12-02', SP, 4)).toBe(Date.parse('2026-12-02T07:00:00Z'))
   expect(studyDayStart('2026-03-08', NY, 4)).toBe(Date.parse('2026-03-08T08:00:00Z'))
+})
+
+const DST_CASES: Array<[StudyDay, string, number, number]> = [
+  ['2026-03-08', NY, 2, Date.UTC(2026, 2, 8, 7, 0, 0)],
+  ['2026-03-08', NY, 4, Date.UTC(2026, 2, 8, 8, 0, 0)],
+  ['2026-11-01', NY, 1, Date.UTC(2026, 10, 1, 5, 0, 0)],
+  ['2018-11-04', SP, 0, Date.UTC(2018, 10, 4, 3, 0, 0)],
+]
+
+test.each(DST_CASES)(
+  'studyDayStart(%s, %s, %i) em lacuna/repetição de DST',
+  (day, tz, h, expected) => {
+    const t = studyDayStart(day, tz, h)
+    expect(t).toBe(expected)
+    expect(toStudyDay(t, tz, h)).toBe(day)
+    expect(toStudyDay(t - 1, tz, h)).not.toBe(day)
+  },
+)
+
+test.each([-1, 24, 3.5, Number.NaN])('rolloverHour inválido (%s) lança RangeError', (h) => {
+  expect(() => toStudyDay(0, 'UTC', h)).toThrow(RangeError)
+  expect(() => studyDayStart('2026-01-01', 'UTC', h)).toThrow(RangeError)
+})
+
+test.each([0, 23])('rolloverHour válido (%i) não lança', (h) => {
+  expect(() => toStudyDay(0, 'UTC', h)).not.toThrow()
+  expect(() => studyDayStart('2026-01-01', 'UTC', h)).not.toThrow()
 })

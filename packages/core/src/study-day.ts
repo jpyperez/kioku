@@ -53,7 +53,16 @@ export function daysBetween(from: StudyDay, to: StudyDay): number {
   return Math.round((parse(to) - parse(from)) / DAY_MS)
 }
 
+export function assertRolloverHour(hour: number): void {
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+    throw new RangeError(
+      `A hora de virada do dia deve ser um inteiro de 0 a 23 (recebido: ${hour}).`,
+    )
+  }
+}
+
 export function toStudyDay(instant: number, timezone: string, rolloverHour: number): StudyDay {
+  assertRolloverHour(rolloverHour)
   const p = wallParts(instant, timezone)
   const local = format(Date.UTC(p.year, p.month - 1, p.day))
   return p.hour < rolloverHour ? addDays(local, -1) : local
@@ -66,9 +75,21 @@ function offsetAt(instant: number, timezone: string): number {
   return wallAsUtc - Math.floor(instant / 1000) * 1000
 }
 
+// Menor instante t tal que toStudyDay(t) === day: o primeiro instante válido após uma
+// lacuna de DST e a primeira ocorrência de uma hora repetida.
 export function studyDayStart(day: StudyDay, timezone: string, rolloverHour: number): number {
+  assertRolloverHour(rolloverHour)
   const guess = parse(day) + rolloverHour * 3_600_000
-  let instant = guess - offsetAt(guess, timezone)
-  instant = guess - offsetAt(instant, timezone)
-  return instant
+  const offsets = new Set([
+    offsetAt(guess - DAY_MS, timezone),
+    offsetAt(guess, timezone),
+    offsetAt(guess + DAY_MS, timezone),
+  ])
+  let best: number | undefined
+  for (const offset of offsets) {
+    const candidate = guess - offset
+    if (toStudyDay(candidate, timezone, rolloverHour) !== day) continue
+    if (best === undefined || candidate < best) best = candidate
+  }
+  return best ?? guess - offsetAt(guess, timezone)
 }
