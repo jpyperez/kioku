@@ -1,0 +1,64 @@
+@import "katex/dist/katex.min.css";
+
+.rich-text {
+  font-family: var(--font-content-stack);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rich-text > * + * {
+  margin-top: 0.75em;
+}
+.rich-text pre {
+  overflow-x: auto;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-control);
+  background: var(--k-surface);
+  padding: 0.75rem;
+  font-family: var(--font-mono-stack);
+  font-size: 0.9em;
+}
+.rich-text code {
+  font-family: var(--font-mono-stack);
+  font-size: 0.9em;
+}
+.rich-text :not(pre) > code {
+  border-radius: 0.25rem;
+  background: var(--k-surface);
+  padding: 0.1em 0.3em;
+}
+.rich-text a {
+  color: var(--k-accent);
+  text-decoration: underline;
+}
+.rich-text ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.rich-text ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.rich-text blockquote {
+  border-left: 3px solid var(--k-line);
+  padding-left: 0.75rem;
+  color: var(--k-ink-muted);
+}
+.rich-text .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+/* Realce de código só com tokens semânticos: sem cores cruas, em qualquer tema. */
+.rich-text .hljs-keyword,
+.rich-text .hljs-built_in,
+.rich-text .hljs-literal {
+  color: var(--k-accent);
+}
+.rich-text .hljs-string,
+.rich-text .hljs-number {
+  color: var(--k-ink);
+  font-weight: 600;
+}
+.rich-text .hljs-comment {
+  color: var(--k-ink-muted);
+  font-style: italic;
+}
