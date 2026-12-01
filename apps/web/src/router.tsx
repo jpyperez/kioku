@@ -5,6 +5,7 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router'
+import { DecksPage } from './features/decks/decks-page'
 import { AppShell } from './shell/app-shell'
 import { t } from './strings/pt-BR'
 
@@ -26,7 +27,7 @@ const todayRoute = createRoute({
 const decksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/baralhos',
-  component: () => <Placeholder title={t.decks.title} />,
+  component: DecksPage,
 })
 const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
