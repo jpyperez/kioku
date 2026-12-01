@@ -1,5 +1,6 @@
 export * from './achievements'
 export * from './csv'
+export * from './csv-decode'
 export * from './daily-goal'
 export * from './ids'
 export * from './interval-format'
