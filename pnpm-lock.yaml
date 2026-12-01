@@ -39,6 +39,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@kioku/data':
+        specifier: workspace:*
+        version: link:../../packages/data
       '@types/node':
         specifier: ^24.19.4
         version: 24.19.4
@@ -48,6 +51,9 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+      fake-indexeddb:
+        specifier: ^6.2.8
+        version: 6.2.8
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
