@@ -8,6 +8,7 @@ import {
 import { DeckNotesPage } from './features/decks/deck-notes-page'
 import { DecksPage } from './features/decks/decks-page'
 import { NoteEditor } from './features/editor/note-editor'
+import { ReviewPage } from './features/review/review-page'
 import { AppShell } from './shell/app-shell'
 import { t } from './strings/pt-BR'
 
@@ -53,7 +54,7 @@ const reviewRoute = createRoute({
   path: '/revisao',
   validateSearch: (s: Record<string, unknown>): { deck?: string } =>
     typeof s.deck === 'string' ? { deck: s.deck } : {},
-  component: () => <Placeholder title={t.review.title} />,
+  component: ReviewRoute,
 })
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -64,6 +65,11 @@ const settingsRoute = createRoute({
 function DeckNotesRoute() {
   const { deckId } = deckRoute.useParams()
   return <DeckNotesPage key={deckId} deckId={deckId} />
+}
+
+function ReviewRoute() {
+  const { deck } = reviewRoute.useSearch()
+  return <ReviewPage deckId={deck} />
 }
 
 function NewNotePage() {

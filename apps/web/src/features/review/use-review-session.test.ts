@@ -1,0 +1,133 @@
+import { createDeck, createNote, deleteNote, saveSettings } from '@kioku/data'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { setCtxForTests } from '../../data/app-data'
+import { makeTestCtx } from '../../test-utils'
+import { useReviewSession } from './use-review-session'
+
+async function seed(count: number, deckName = 'Inglês') {
+  const ctx = makeTestCtx()
+  setCtxForTests(ctx)
+  const deck = await createDeck(ctx, deckName)
+  const notes = []
+  for (let i = 0; i < count; i++) {
+    notes.push(
+      await createNote(ctx, {
+        deckId: deck.id,
+        type: 'basico',
+        front: `f${i}`,
+        back: `b${i}`,
+        tags: [],
+      }),
+    )
+    ctx.advance(1000)
+  }
+  return { ctx, deck, notes }
+}
+
+describe('useReviewSession', () => {
+  it('sem cartões → empty', async () => {
+    const { ctx } = await seed(0)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    await waitFor(() => expect(result.current.state.status).toBe('empty'))
+  })
+
+  it('percorre loading → asking → answered → asking → done, gravando cada nota', async () => {
+    const { ctx } = await seed(2)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    expect(result.current.state.status).toBe('loading')
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    let s = result.current.state
+    if (s.status !== 'asking') throw new Error('esperava asking')
+    expect([s.index, s.total, s.card.front]).toEqual([0, 2, 'f0'])
+
+    ctx.advance(4000)
+    await act(async () => result.current.reveal())
+    await waitFor(() => expect(result.current.state.status).toBe('answered'))
+    s = result.current.state
+    if (s.status !== 'answered') throw new Error('esperava answered')
+    for (const r of [1, 2, 3, 4] as const) expect(s.intervals[r].label).not.toBe('')
+
+    ctx.advance(1000)
+    await act(async () => result.current.rate(3))
+    expect(await ctx.db.reviewLogs.count()).toBe(1)
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    s = result.current.state
+    if (s.status !== 'asking') throw new Error('esperava asking')
+    expect([s.index, s.card.front]).toEqual([1, 'f1'])
+
+    ctx.advance(2000)
+    await act(async () => result.current.reveal())
+    await waitFor(() => expect(result.current.state.status).toBe('answered'))
+    ctx.advance(3000)
+    await act(async () => result.current.rate(4))
+    await waitFor(() => expect(result.current.state.status).toBe('done'))
+    const done = result.current.state
+    if (done.status !== 'done') throw new Error('esperava done')
+    expect(done.summary.reviewed).toBe(2)
+    expect(done.summary.totalMs).toBe(5000 + 5000)
+    const logs = await ctx.db.reviewLogs.toArray()
+    expect(logs.map((l) => l.durationMs).sort()).toEqual([5000, 5000])
+  })
+
+  it('rate antes de reveal não faz nada', async () => {
+    const { ctx } = await seed(1)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    await act(async () => result.current.rate(3))
+    expect(result.current.state.status).toBe('asking')
+    expect(await ctx.db.reviewLogs.count()).toBe(0)
+  })
+
+  it('nota apagada durante a sessão: o cartão é pulado e as revisões já gravadas ficam', async () => {
+    const { ctx, notes } = await seed(2)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    await deleteNote(ctx, notes[1]?.id as string)
+    await act(async () => result.current.reveal())
+    await waitFor(() => expect(result.current.state.status).toBe('answered'))
+    await act(async () => result.current.rate(3))
+    await waitFor(() => expect(result.current.state.status).toBe('done'))
+    const done = result.current.state
+    if (done.status !== 'done') throw new Error('esperava done')
+    expect(done.summary.reviewed).toBe(1)
+    expect(await ctx.db.reviewLogs.count()).toBe(1)
+  })
+
+  it('apagar a nota do cartão atual entre revelar e dar a nota pula sem erro', async () => {
+    const { ctx, notes } = await seed(2)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    await act(async () => result.current.reveal())
+    await waitFor(() => expect(result.current.state.status).toBe('answered'))
+    await deleteNote(ctx, notes[0]?.id as string)
+    await act(async () => result.current.rate(3))
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({ status: 'asking', card: { front: 'f1' } }),
+    )
+    expect(await ctx.db.reviewLogs.count()).toBe(0)
+  })
+
+  it('goalMetNow fica verdadeiro quando alguma revisão grava a marca do dia', async () => {
+    const { ctx } = await seed(1)
+    await saveSettings(ctx, { dailyGoal: { target: 1, orClearDue: false } })
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    await act(async () => result.current.reveal())
+    await waitFor(() => expect(result.current.state.status).toBe('answered'))
+    await act(async () => result.current.rate(3))
+    await waitFor(() => expect(result.current.state.status).toBe('done'))
+    const done = result.current.state
+    if (done.status !== 'done') throw new Error('esperava done')
+    expect(done.summary.goalMetNow).toBe(true)
+  })
+
+  it('deckId filtra a fila', async () => {
+    const { ctx, deck } = await seed(1, 'A')
+    const other = await createDeck(ctx, 'B')
+    await createNote(ctx, { deckId: other.id, type: 'basico', front: 'x', back: 'y', tags: [] })
+    const { result } = renderHook(() => useReviewSession(deck.id, () => ctx.now()))
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    expect(result.current.state).toMatchObject({ total: 1, card: { front: 'f0' } })
+  })
+})

@@ -1,4 +1,4 @@
-import { Link, Outlet } from '@tanstack/react-router'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { t } from '../strings/pt-BR'
 
 const items = [
@@ -9,6 +9,8 @@ const items = [
 ] as const
 
 export function AppShell() {
+  // Durante a revisão a navegação some: a tela inteira é do cartão.
+  const studying = useRouterState({ select: (s) => s.location.pathname.startsWith('/revisao') })
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-surface text-ink md:flex-row-reverse">
       <main
@@ -17,21 +19,23 @@ export function AppShell() {
       >
         <Outlet />
       </main>
-      <nav
-        aria-label={t.nav.label}
-        className="flex shrink-0 justify-around border-t border-line bg-surface-raised pt-2 pb-[max(env(safe-area-inset-bottom),12px)] md:w-48 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:p-3"
-      >
-        {items.map((it) => (
-          <Link
-            key={it.to}
-            to={it.to}
-            activeOptions={{ exact: it.exact }}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm text-ink-muted focus-visible:outline-2 focus-visible:outline-focus md:justify-start md:text-base data-[status=active]:font-semibold data-[status=active]:text-accent"
-          >
-            {it.label}
-          </Link>
-        ))}
-      </nav>
+      {studying ? null : (
+        <nav
+          aria-label={t.nav.label}
+          className="flex shrink-0 justify-around border-t border-line bg-surface-raised pt-2 pb-[max(env(safe-area-inset-bottom),12px)] md:w-48 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:p-3"
+        >
+          {items.map((it) => (
+            <Link
+              key={it.to}
+              to={it.to}
+              activeOptions={{ exact: it.exact }}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm text-ink-muted focus-visible:outline-2 focus-visible:outline-focus md:justify-start md:text-base data-[status=active]:font-semibold data-[status=active]:text-accent"
+            >
+              {it.label}
+            </Link>
+          ))}
+        </nav>
+      )}
     </div>
   )
 }

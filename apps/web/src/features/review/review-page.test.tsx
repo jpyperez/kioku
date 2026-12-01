@@ -1,0 +1,98 @@
+import { createDeck, createNote } from '@kioku/data'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { t } from '../../strings/pt-BR'
+import { renderApp } from '../../test-render'
+import { makeTestCtx } from '../../test-utils'
+
+async function setup(count = 2, path = '/revisao') {
+  const ctx = makeTestCtx()
+  const deck = await createDeck(ctx, 'Inglês')
+  for (let i = 0; i < count; i++) {
+    await createNote(ctx, {
+      deckId: deck.id,
+      type: 'basico',
+      front: `frente ${i}`,
+      back: `verso ${i}`,
+      tags: [],
+    })
+    ctx.advance(1000)
+  }
+  const view = renderApp(path, ctx)
+  return { user: userEvent.setup(), deck, ...view }
+}
+
+describe('ReviewPage', () => {
+  it('mostrar resposta revela o verso e 4 botões com rótulos e intervalos', async () => {
+    const { user } = await setup()
+    expect(await screen.findByText('frente 0')).toBeInTheDocument()
+    expect(screen.queryByText('verso 0')).toBeNull()
+    await user.click(screen.getByRole('button', { name: t.review.show }))
+    expect(await screen.findByText('verso 0')).toBeInTheDocument()
+    for (const g of ['Errei', 'Difícil', 'Bom', 'Fácil']) {
+      expect(
+        screen.getByRole('button', { name: new RegExp(`^${g}, próximo em .+`) }),
+      ).toBeInTheDocument()
+    }
+  })
+
+  it('clicar em Bom avança para o próximo cartão', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: t.review.show }))
+    await user.click(await screen.findByRole('button', { name: /^Bom,/ }))
+    expect(await screen.findByText('frente 1')).toBeInTheDocument()
+    expect(screen.getByText('2 / 2')).toBeInTheDocument()
+  })
+
+  it('Espaço revela e 3 dá Bom; 1 antes de revelar não faz nada', async () => {
+    const { user, ctx } = await setup()
+    await screen.findByText('frente 0')
+    await user.keyboard('1')
+    expect(await ctx.db.reviewLogs.count()).toBe(0)
+    expect(screen.getByText('frente 0')).toBeInTheDocument()
+    await user.keyboard(' ')
+    expect(await screen.findByText('verso 0')).toBeInTheDocument()
+    await user.keyboard('3')
+    expect(await screen.findByText('frente 1')).toBeInTheDocument()
+    const logs = await ctx.db.reviewLogs.toArray()
+    expect(logs.map((l) => l.rating)).toEqual([3])
+  })
+
+  it('Esc volta para Hoje', async () => {
+    const { user, router } = await setup()
+    await screen.findByText('frente 0')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('estado vazio com link para Hoje', async () => {
+    await setup(0)
+    expect(await screen.findByText(t.review.empty)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t.review.toToday })).toHaveAttribute('href', '/')
+  })
+
+  it('termina a sessão', async () => {
+    const { user } = await setup(1)
+    await user.click(await screen.findByRole('button', { name: t.review.show }))
+    await user.click(await screen.findByRole('button', { name: /^Fácil,/ }))
+    expect(await screen.findByText(t.review.done)).toBeInTheDocument()
+  })
+
+  it('os 4 botões de nota têm exatamente as mesmas classes', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: t.review.show }))
+    const buttons = await screen.findAllByRole('button', { name: /próximo em/ })
+    expect(buttons).toHaveLength(4)
+    const classes = buttons.map((b) => b.className)
+    expect(new Set(classes).size).toBe(1)
+  })
+
+  it('mostra o nome do baralho (ou Tudo) e a barra de progresso', async () => {
+    const { deck } = await setup(2, '/revisao')
+    expect(await screen.findByText(t.review.all)).toBeInTheDocument()
+    const bar = await screen.findByRole('progressbar')
+    expect(bar).toHaveAttribute('aria-valuemax', '2')
+    expect(deck.name).toBe('Inglês')
+  })
+})
