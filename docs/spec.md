@@ -223,6 +223,7 @@ Responsável por — e coberto por testes antes do código:
 
 ## 13. Questões em aberto
 1. **Otimizador FSRS no navegador** — verificar disponibilidade de build WASM; senão, rodar no servidor. (Q28)
+   - Candidato a validar no M4: `fsrs-browser` (fsrs-rs em WASM, disponível no npm).
 
 ## Apêndice — Referências da pesquisa
 - FSRS / open-spaced-repetition: https://github.com/open-spaced-repetition
