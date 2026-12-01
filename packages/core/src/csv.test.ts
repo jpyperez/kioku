@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import { findDuplicates, normalizeFront, notesToCsv, parseCsv } from './csv'
 
 test('formato da spec com ;', () => {
@@ -138,5 +138,50 @@ test('cabeçalho com aspas quebradas não promove a linha seguinte a cabeçalho'
   expect(parseCsv('"frente;verso\na;b')).toEqual({
     rows: [],
     errors: [{ line: 1, message: 'Aspas não fechadas' }],
+  })
+})
+
+describe('etiquetas e proteção contra CSV injection', () => {
+  const item = (front: string, tags: string[] = []) => ({
+    front,
+    back: 'v',
+    type: 'basico' as const,
+    deck: 'D',
+    tags,
+  })
+
+  it('parseCsv: espaço separa etiquetas e normaliza', () => {
+    expect(parseCsv('frente;etiquetas\nx;a  b').rows[0]?.tags).toEqual(['a', 'b'])
+  })
+
+  it('parseCsv remove um apóstrofo inicial só antes de gatilho', () => {
+    expect(parseCsv("frente\n'-3").rows[0]?.front).toBe('-3')
+    expect(parseCsv("frente\n'abc").rows[0]?.front).toBe("'abc")
+    expect(parseCsv("frente\n''=1+1").rows[0]?.front).toBe("'=1+1")
+  })
+
+  it('notesToCsv prefixa apóstrofo em células perigosas', () => {
+    const csv = notesToCsv(
+      ['=1+1', '-5 graus', '@x', '+1', '\tx', "'=1+1", 'Olá', "'abc"].map((f) => item(f)),
+    )
+    const lines = csv.split('\r\n')
+    expect(lines[1]).toMatch(/^'=1\+1;/)
+    expect(lines[2]).toMatch(/^'-5 graus;/)
+    expect(lines[3]).toMatch(/^'@x;/)
+    expect(lines[4]).toMatch(/^'\+1;/)
+    expect(lines[5]).toMatch(/^'\tx;/)
+    expect(lines[6]).toMatch(/^''=1\+1;/)
+    expect(lines[7]).toMatch(/^Olá;/)
+    expect(lines[8]).toMatch(/^'abc;/)
+  })
+
+  it('notesToCsv escreve etiquetas sem alteração', () => {
+    expect(notesToCsv([item('a', ['a-b'])])).toContain(';a-b\r\n')
+  })
+
+  it('round-trip preserva as frentes', () => {
+    const fronts = ['=1+1', "'=1+1", '-5 graus', 'normal', "'abc"]
+    const out = parseCsv(notesToCsv(fronts.map((f) => item(f)))).rows.map((r) => r.front)
+    expect(out).toEqual(fronts)
   })
 })
