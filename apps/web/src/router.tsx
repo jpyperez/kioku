@@ -5,6 +5,7 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router'
+import { DeckNotesPage } from './features/decks/deck-notes-page'
 import { DecksPage } from './features/decks/decks-page'
 import { NoteEditor } from './features/editor/note-editor'
 import { AppShell } from './shell/app-shell'
@@ -33,7 +34,7 @@ const decksRoute = createRoute({
 const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/baralhos/$deckId',
-  component: () => <Placeholder title={t.decks.title} />,
+  component: DeckNotesRoute,
 })
 const newNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -59,6 +60,11 @@ const settingsRoute = createRoute({
   path: '/ajustes',
   component: () => <Placeholder title={t.settings.title} />,
 })
+
+function DeckNotesRoute() {
+  const { deckId } = deckRoute.useParams()
+  return <DeckNotesPage deckId={deckId} />
+}
 
 function NewNotePage() {
   const { deck } = newNoteRoute.useSearch()

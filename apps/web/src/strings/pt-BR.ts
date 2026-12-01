@@ -22,6 +22,11 @@ export const t = {
     deleteTitle: 'Apagar baralho?',
     deleteBody: (name: string, notes: number) =>
       `“${name}”, com ${notes} ${notes === 1 ? 'nota' : 'notas'}, será apagado. Isso não pode ser desfeito.`,
+    noNotes: 'Este baralho ainda não tem notas.',
+    addNote: '+ Nota',
+    study: 'Estudar',
+    notFound: 'Baralho não encontrado.',
+    back: 'Voltar para Baralhos',
     actionsFor: (name: string) => `Ações de ${name}`,
     notesCount: (n: number) => `${n} ${n === 1 ? 'nota' : 'notas'}`,
     dueCount: (n: number) => `${n} ${n === 1 ? 'vencido' : 'vencidos'}`,
