@@ -6,6 +6,7 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router'
 import { DecksPage } from './features/decks/decks-page'
+import { NoteEditor } from './features/editor/note-editor'
 import { AppShell } from './shell/app-shell'
 import { t } from './strings/pt-BR'
 
@@ -39,12 +40,12 @@ const newNoteRoute = createRoute({
   path: '/nota/novo',
   validateSearch: (s: Record<string, unknown>): { deck?: string } =>
     typeof s.deck === 'string' ? { deck: s.deck } : {},
-  component: () => <Placeholder title={t.editor.titleNew} />,
+  component: NewNotePage,
 })
 const noteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/nota/$noteId',
-  component: () => <Placeholder title={t.editor.titleEdit} />,
+  component: EditNotePage,
 })
 const reviewRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -58,6 +59,16 @@ const settingsRoute = createRoute({
   path: '/ajustes',
   component: () => <Placeholder title={t.settings.title} />,
 })
+
+function NewNotePage() {
+  const { deck } = newNoteRoute.useSearch()
+  return <NoteEditor {...(deck ? { deckId: deck } : {})} />
+}
+
+function EditNotePage() {
+  const { noteId } = noteRoute.useParams()
+  return <NoteEditor noteId={noteId} />
+}
 
 export const routeTree = rootRoute.addChildren([
   todayRoute,
