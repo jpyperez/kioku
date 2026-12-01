@@ -185,3 +185,31 @@ describe('etiquetas e proteção contra CSV injection', () => {
     expect(out).toEqual(fronts)
   })
 })
+
+describe('escape simétrico de fórmulas', () => {
+  const mk = (over: Partial<{ front: string; back: string; deck: string; tags: string[] }>) => ({
+    front: 'f',
+    back: 'v',
+    type: 'basico' as const,
+    deck: 'D',
+    tags: [] as string[],
+    ...over,
+  })
+
+  it('round-trip de frentes com vários apóstrofos', () => {
+    const fronts = ["''=1", "'''=1", "''-3", "'=1", '=1']
+    const out = parseCsv(notesToCsv(fronts.map((front) => mk({ front })))).rows.map((r) => r.front)
+    expect(out).toEqual(fronts)
+  })
+
+  it('round-trip de verso, baralho e primeira etiqueta', () => {
+    const items = [
+      mk({ back: "''=2", deck: "''-D", tags: ['-x', 'y'] }),
+      mk({ front: 'g', back: '=2', deck: '@D', tags: ['=t'] }),
+    ]
+    const rows = parseCsv(notesToCsv(items)).rows
+    expect(rows.map((r) => [r.back, r.deck, r.tags])).toEqual(
+      items.map((i) => [i.back, i.deck, i.tags]),
+    )
+  })
+})

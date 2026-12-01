@@ -63,7 +63,7 @@ const PAPA_ERRORS: Record<string, string> = {
 
 /** Remove um `'` inicial que o export pôs antes de gatilho de fórmula (ou de `'` + gatilho). */
 function unescapeFormula(s: string): string {
-  return /^'(?:'?[=+\-@\t\r])/.test(s) ? s.slice(1) : s
+  return /^'+[=+\-@\t\r]/.test(s) ? s.slice(1) : s
 }
 
 export function parseCsv(text: string): { rows: CsvRow[]; errors: CsvError[] } {
@@ -160,7 +160,7 @@ export function findDuplicates(
 }
 
 function csvField(raw: string): string {
-  const s = /^'?[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+  const s = /^'*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
   return /[;"\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
 }
 
