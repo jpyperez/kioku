@@ -2,10 +2,15 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import { createAppRouter } from './router'
 import { t } from './strings/pt-BR'
+import { ThemeProvider } from './theme/theme-provider'
 
 async function renderAt(path: string) {
   const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }))
-  render(<RouterProvider router={router} />)
+  render(
+    <ThemeProvider>
+      <RouterProvider router={router} />
+    </ThemeProvider>,
+  )
   await screen.findByRole('heading', { level: 1 })
 }
 

@@ -9,6 +9,7 @@ import { DeckNotesPage } from './features/decks/deck-notes-page'
 import { DecksPage } from './features/decks/decks-page'
 import { NoteEditor } from './features/editor/note-editor'
 import { ReviewPage } from './features/review/review-page'
+import { SettingsPage } from './features/settings/settings-page'
 import { TodayPage } from './features/today/today-page'
 import { AppShell } from './shell/app-shell'
 import { t } from './strings/pt-BR'
@@ -60,7 +61,7 @@ const reviewRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/ajustes',
-  component: () => <Placeholder title={t.settings.title} />,
+  component: SettingsPage,
 })
 
 function DeckNotesRoute() {

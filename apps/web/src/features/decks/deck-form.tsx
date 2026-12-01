@@ -1,13 +1,9 @@
-import { DataError } from '@kioku/data'
 import { type FormEvent, useState } from 'react'
+import { messageOf } from '../../data/messages'
 import { t } from '../../strings/pt-BR'
 import { Button } from '../../ui/button'
 import { Dialog } from '../../ui/dialog'
 import { TextField } from '../../ui/text-field'
-
-export function messageOf(e: unknown): string {
-  return e instanceof DataError ? e.message : t.errors.generic
-}
 
 /** Formulário de nome de baralho (criar/renomear). Fica aberto se `onSubmit` lançar. */
 export function DeckFormDialog({

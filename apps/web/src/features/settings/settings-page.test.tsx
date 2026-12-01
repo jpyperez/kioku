@@ -1,0 +1,87 @@
+import { createDeck, createNote, getSettings } from '@kioku/data'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { t } from '../../strings/pt-BR'
+import { captureDownloads } from '../../test-downloads'
+import { renderApp } from '../../test-render'
+import { makeTestCtx } from '../../test-utils'
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('SettingsPage', () => {
+  it('salva novos por dia ao sair do campo', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/ajustes')
+    const field = await screen.findByLabelText(t.settings.study.newPerDay)
+    await user.clear(field)
+    await user.type(field, '10')
+    await user.tab()
+    await waitFor(async () => expect((await getSettings(ctx)).newPerDay).toBe(10))
+  })
+
+  it('retenção fora de 70–99 mostra o erro, não grava e mantém o texto digitado', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/ajustes')
+    const before = (await getSettings(ctx)).targetRetention
+    const field = await screen.findByLabelText(t.settings.study.retention)
+    await user.clear(field)
+    await user.type(field, '120')
+    await user.tab()
+    expect(await screen.findByRole('alert')).toHaveTextContent('retenção')
+    expect((await getSettings(ctx)).targetRetention).toBe(before)
+    expect(field).toHaveValue(120)
+  })
+
+  it('virada do dia 25 → erro e nada gravado', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/ajustes')
+    const before = (await getSettings(ctx)).dayRolloverHour
+    const field = await screen.findByLabelText(t.settings.study.rollover)
+    await user.clear(field)
+    await user.type(field, '25')
+    await user.tab()
+    expect(await screen.findByRole('alert')).toHaveTextContent('virada do dia')
+    expect((await getSettings(ctx)).dayRolloverHour).toBe(before)
+  })
+
+  it('meta do dia e "ou zerar os vencidos"', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/ajustes')
+    const goal = await screen.findByLabelText(t.settings.study.goal)
+    await user.clear(goal)
+    await user.type(goal, '7')
+    await user.tab()
+    await waitFor(async () => expect((await getSettings(ctx)).dailyGoal.target).toBe(7))
+    await user.click(screen.getByLabelText(t.settings.study.orClear))
+    await waitFor(async () => expect((await getSettings(ctx)).dailyGoal.orClearDue).toBe(false))
+  })
+
+  it('tema Escuro aplica data-mode="dark"', async () => {
+    const user = userEvent.setup()
+    renderApp('/ajustes')
+    await user.click(await screen.findByLabelText(t.settings.appearance.modes.dark))
+    expect(document.documentElement.dataset.mode).toBe('dark')
+    await user.click(screen.getByLabelText(t.settings.appearance.modes.light))
+    expect(document.documentElement.dataset.mode).toBe('light')
+  })
+
+  it('exporta o CSV de tudo', async () => {
+    const user = userEvent.setup()
+    const files = captureDownloads()
+    const ctx = makeTestCtx()
+    const d = await createDeck(ctx, 'Inglês')
+    await createNote(ctx, {
+      deckId: d.id,
+      type: 'basico',
+      front: 'ubiquitous',
+      back: 'x',
+      tags: [],
+    })
+    renderApp('/ajustes', ctx)
+    await user.click(await screen.findByRole('button', { name: t.settings.data.exportCsv }))
+    await waitFor(() => expect(files).toHaveLength(1))
+    expect(files[0]?.name).toMatch(/\.csv$/)
+    expect(await files[0]?.blob.text()).toContain('ubiquitous')
+  })
+})
