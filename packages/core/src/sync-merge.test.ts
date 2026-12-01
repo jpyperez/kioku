@@ -83,6 +83,21 @@ test('append-only: mesmo id com conteúdo diferente é comutativo', () => {
   const q = [{ id: '1', v: 'b' }]
   expect(mergeAppendOnly(p, q)).toEqual(mergeAppendOnly(q, p))
 })
+test('empate: conteúdos diferentes com chaves em ordens diferentes dão o mesmo vencedor nos dois sentidos', () => {
+  const p = { id: 'n1', updatedAt: 1, front: 'a' }
+  const q = { front: 'b', updatedAt: 1, id: 'n1' }
+  expect(mergeRecord(p, q)).toBe(mergeRecord(q, p))
+  expect(mergeRecord(p, q).front).toBe('b')
+})
+test('append-only: mesmo id, conteúdos diferentes e chaves em ordens diferentes: vence o maior canônico', () => {
+  const p = [{ id: '1', v: 'b' }]
+  const q = [{ v: 'a', id: '1' }]
+  const r1 = mergeAppendOnly(p, q)
+  const r2 = mergeAppendOnly(q, p)
+  expect(r1).toEqual(r2)
+  expect(r1[0]?.v).toBe('b')
+  expect(r1[0]).toBe(r2[0])
+})
 test('associatividade com um registro vivo e dois tombstones, em todos os agrupamentos', () => {
   const vivo = note({ front: 'vivo', updatedAt: 9 })
   const t3 = note({ deletedAt: 3, updatedAt: 3 })

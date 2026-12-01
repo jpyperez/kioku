@@ -1,4 +1,5 @@
 import {
+  canonicalStringify,
   type DayMark,
   type Deck,
   mergeAppendOnly,
@@ -229,23 +230,7 @@ function parseBackup(data: unknown): Omit<Backup, 'exportedAt'> {
 
 // ---------- merge ----------
 
-/**
- * Cópia com as chaves em ordem alfabética (recursivo). `mergeRecord`/`mergeAppendOnly` desempatam
- * por `JSON.stringify`, que depende da ordem das chaves: sem isso, o mesmo conteúdo vindo do banco
- * e do backup pareceria diferente e a reimportação não seria idempotente.
- */
-function canon<T>(v: T): T {
-  if (Array.isArray(v)) return v.map(canon) as T
-  if (typeof v !== 'object' || v === null) return v
-  const o = v as Obj
-  return Object.fromEntries(
-    Object.keys(o)
-      .sort()
-      .map((k) => [k, canon(o[k])]),
-  ) as T
-}
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const same = (a: unknown, b: unknown) => canonicalStringify(a) === canonicalStringify(b)
 
 /** Registros com LWW (`mergeRecord`): devolve só os que mudam em relação ao banco. */
 async function lwwChanges<T extends { id: string; updatedAt: number }>(
@@ -254,7 +239,7 @@ async function lwwChanges<T extends { id: string; updatedAt: number }>(
 ): Promise<T[]> {
   // Duplicatas dentro do próprio backup são resolvidas pelo mesmo merge.
   const byId = new Map<string, T>()
-  for (const r of incoming.map(canon)) {
+  for (const r of incoming) {
     const prev = byId.get(r.id)
     byId.set(r.id, prev === undefined ? r : mergeRecord(prev, r))
   }
@@ -263,7 +248,7 @@ async function lwwChanges<T extends { id: string; updatedAt: number }>(
   const out: T[] = []
   ids.forEach((key, i) => {
     const found = existing[i]
-    const local = found === undefined ? undefined : canon(found)
+    const local = found === undefined ? undefined : found
     const r = byId.get(key) as T
     const merged = local === undefined ? r : mergeRecord(local, r)
     if (local === undefined || !same(local, merged)) out.push(merged)
@@ -277,9 +262,9 @@ async function appendOnlyChanges<T extends { id: string }>(
   incoming: T[],
 ): Promise<T[]> {
   const ids = [...new Set(incoming.map((r) => r.id))]
-  const existing = (await table.bulkGet(ids)).filter((r): r is T => r !== undefined).map(canon)
+  const existing = (await table.bulkGet(ids)).filter((r): r is T => r !== undefined)
   const byIdLocal = new Map(existing.map((r) => [r.id, r]))
-  return mergeAppendOnly(existing, incoming.map(canon)).filter((r) => {
+  return mergeAppendOnly(existing, incoming).filter((r) => {
     const local = byIdLocal.get(r.id)
     return local === undefined || !same(local, r)
   })
@@ -309,8 +294,8 @@ export async function importBackup(ctx: Ctx, data: unknown): Promise<ImportCount
       await db.dayMarks.bulkPut(dayMarks)
       if (backup.settings !== null) {
         const found = await db.settings.get(LOCAL_USER_ID)
-        const local = found === undefined ? undefined : canon(found)
-        const incoming = canon(backup.settings)
+        const local = found === undefined ? undefined : found
+        const incoming = backup.settings
         const merged = local === undefined ? incoming : mergeRecord(local, incoming)
         if (local === undefined || !same(local, merged)) await db.settings.put(merged)
       }
