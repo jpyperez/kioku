@@ -1,5 +1,7 @@
 import { Hono } from 'hono'
 import type { Db } from './db/client'
+import { applySync } from './sync/handler'
+import { syncRequestSchema } from './sync/schemas'
 
 export interface AuthUser {
   id: string
@@ -34,7 +36,30 @@ export function createApp(deps: AppDeps): Hono {
     const user = c.get('user')
     return c.json({ accountId: user.id, role: user.role })
   })
+  protectedApi.post('/sync', async (c) => {
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      return c.json({ error: 'invalid_request' }, 400)
+    }
+    const parsed = syncRequestSchema.safeParse(body)
+    if (!parsed.success) return c.json({ error: 'invalid_request' }, 400)
+    try {
+      return c.json(await applySync(deps.db, c.get('user').id, parsed.data))
+    } catch (err) {
+      // Só nome e código: a mensagem do Drizzle traz os parâmetros (front/back) da consulta.
+      console.error('sync failed', errorTag(err))
+      return c.json({ error: 'server' }, 500)
+    }
+  })
   api.route('/', protectedApi)
 
   return new Hono().route('/api', api)
+}
+
+function errorTag(err: unknown): string {
+  if (!(err instanceof Error)) return 'unknown'
+  const code = (err.cause as { code?: unknown } | undefined)?.code
+  return typeof code === 'string' ? `${err.name} ${code}` : err.name
 }
