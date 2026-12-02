@@ -1,9 +1,10 @@
-import { getDeckCounts, getTodaySummary } from '@kioku/data'
+import { getDeckCounts, getTodaySummary, reorderDecks } from '@kioku/data'
 import { Link } from '@tanstack/react-router'
-import { useLiveData } from '../../data/app-data'
+import { ctx, useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
 import { formatDuration, formatStudyDay } from '../../ui/format'
+import { SortableList } from '../../ui/sortable-list'
 
 export function TodayPage() {
   const data = useLiveData(async (c) => ({
@@ -65,17 +66,21 @@ export function TodayPage() {
             ) : null}
           </section>
 
-          <ul className="flex flex-col gap-2">
-            {decks.map((d) => {
+          <SortableList
+            items={decks}
+            getId={(d) => d.deckId}
+            getLabel={(d) => d.name}
+            onReorder={(ids) => void reorderDecks(ctx, ids)}
+            className="flex flex-col gap-2"
+            itemClassName="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-4"
+            renderItem={(d, handle) => {
               const news = summary.newToday > 0 ? d.newCards : 0
               const available = d.due + news > 0
               return (
-                <li
-                  key={d.deckId}
-                  className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-4"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
+                <>
+                  <div className="flex items-center gap-1">
+                    {handle}
+                    <div className="min-w-0 flex-1">
                       <h2 className="truncate font-content text-lg">{d.name}</h2>
                       {d.total > 0 ? (
                         <p className="text-sm text-ink-muted">
@@ -113,10 +118,10 @@ export function TodayPage() {
                       />
                     </div>
                   ) : null}
-                </li>
+                </>
               )
-            })}
-          </ul>
+            }}
+          />
 
           {canStudyAll ? (
             <Link to="/revisao" className={`self-start ${buttonClass('ghost', 'underline')}`}>

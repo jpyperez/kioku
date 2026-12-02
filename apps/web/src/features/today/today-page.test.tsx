@@ -1,4 +1,4 @@
-import { createDeck, createNote, reviewCard, saveSettings } from '@kioku/data'
+import { createDeck, createNote, reorderDecks, reviewCard, saveSettings } from '@kioku/data'
 import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { t } from '../../strings/pt-BR'
@@ -44,6 +44,23 @@ describe('TodayPage', () => {
     expect(vazio).toHaveTextContent(t.today.nothingToStudy)
     expect(vazio).not.toHaveTextContent('Aprendidos')
     expect(screen.getByRole('link', { name: t.today.studyAll })).toHaveAttribute('href', '/revisao')
+  })
+
+  it('mostra os baralhos na ordem escolhida pelo usuário, cada um com sua alça de arrastar', async () => {
+    const ctx = makeTestCtx()
+    const a = await createDeck(ctx, 'Alfa')
+    const b = await createDeck(ctx, 'Beta')
+    const c = await createDeck(ctx, 'Gama')
+    await reorderDecks(ctx, [c.id, a.id, b.id])
+    renderApp('/', ctx)
+    await screen.findByRole('heading', { name: 'Gama', level: 2 })
+    const names = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(names).toEqual(['Gama', 'Alfa', 'Beta'])
+    for (const name of names) {
+      expect(
+        screen.getByRole('button', { name: t.sortable.handle(name ?? '') }),
+      ).toBeInTheDocument()
+    }
   })
 
   it('newPerDay = 0 com só cartões novos: 0 novos e Estudar tudo desabilitado', async () => {

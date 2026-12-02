@@ -5,6 +5,7 @@ import {
   getDeckCounts,
   listNotes,
   renameDeck,
+  reorderDecks,
 } from '@kioku/data'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -14,6 +15,7 @@ import { Button } from '../../ui/button'
 import { ConfirmDialog } from '../../ui/dialog'
 import { downloadText } from '../../ui/download'
 import { Menu, MenuItem } from '../../ui/menu'
+import { SortableList } from '../../ui/sortable-list'
 import { useToast } from '../../ui/toast'
 import { CsvImportDialog } from '../settings/csv-import-dialog'
 import { DeckFormDialog } from './deck-form'
@@ -85,16 +87,20 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
           </Button>
         </div>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {rows.map((row) => (
-            <li
-              key={row.deckId}
-              className="flex items-center gap-2 rounded-card border border-line bg-surface-raised pr-1"
-            >
+        <SortableList
+          items={rows}
+          getId={(row) => row.deckId}
+          getLabel={(row) => row.name}
+          onReorder={(ids) => void reorderDecks(ctx, ids)}
+          className="flex flex-col gap-2"
+          itemClassName="flex items-center gap-1 rounded-card border border-line bg-surface-raised pr-1 pl-1"
+          renderItem={(row, handle) => (
+            <>
+              {handle}
               <Link
                 to="/baralhos/$deckId"
                 params={{ deckId: row.deckId }}
-                className="flex min-h-14 flex-1 flex-col justify-center px-4 py-2 focus-visible:outline-2 focus-visible:outline-focus"
+                className="flex min-h-14 flex-1 flex-col justify-center px-3 py-2 focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <span className="font-content text-lg">{row.name}</span>
                 <span className="text-sm text-ink-muted">
@@ -113,9 +119,9 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
                   {t.decks.delete}
                 </MenuItem>
               </Menu>
-            </li>
-          ))}
-        </ul>
+            </>
+          )}
+        />
       )}
 
       {dialog?.kind === 'create' ? (

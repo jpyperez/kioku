@@ -233,6 +233,16 @@ export const t = {
       file: 'Arquivo de backup',
     },
   },
+  sortable: {
+    handle: (name: string) => `Reordenar ${name}`,
+    instructions:
+      'Para reordenar, pressione espaço ou Enter, mova com as setas e solte com espaço. Esc cancela.',
+    position: (n: number, total: number) => `posição ${n} de ${total}`,
+    picked: (name: string, pos: string) => `${name} selecionado, ${pos}.`,
+    moved: (name: string, pos: string) => `${name} movido para ${pos}.`,
+    dropped: (name: string, pos: string) => `${name} solto em ${pos}.`,
+    cancelled: (name: string) => `Reordenação de ${name} cancelada.`,
+  },
   errors: { generic: 'Algo deu errado. Tente de novo.' },
   common: { loading: 'Carregando…', cancel: 'Cancelar', close: 'Fechar' },
 } as const
