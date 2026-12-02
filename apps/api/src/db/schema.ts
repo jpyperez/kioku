@@ -1,6 +1,7 @@
 import type { DailyGoal, NoteType, Rating } from '@kioku/core'
 import {
   bigint,
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -132,6 +133,23 @@ export const pushSubscriptions = pgTable(
     lastSentStudyDay: text('last_sent_study_day'),
   },
   (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+)
+
+// Execuções do otimizador FSRS (M4c): uma linha por usuário elegível por execução do cron.
+export const fsrsRuns = pgTable(
+  'fsrs_runs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    ranAt: ms('ran_at').notNull(),
+    reviewCount: integer('review_count').notNull(),
+    lossBefore: doublePrecision('loss_before'),
+    lossAfter: doublePrecision('loss_after'),
+    applied: boolean('applied').notNull(),
+    paramsBefore: jsonb('params_before').$type<number[] | null>(),
+    paramsAfter: jsonb('params_after').$type<number[] | null>(),
+  },
+  (t) => [index('fsrs_runs_user_ran_idx').on(t.userId, t.ranAt)],
 )
 
 // Tabelas do Better Auth (geradas pela CLI) entram no mesmo esquema do Drizzle e do drizzle-kit.
