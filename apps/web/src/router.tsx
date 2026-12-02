@@ -11,6 +11,7 @@ import { NoteEditor } from './features/editor/note-editor'
 import { InvitePage } from './features/invite/invite-page'
 import { ProgressPage } from './features/progress/progress-page'
 import { ReviewPage } from './features/review/review-page'
+import { SearchPage } from './features/search/search-page'
 import { SettingsPage } from './features/settings/settings-page'
 import { TodayPage } from './features/today/today-page'
 import { AppShell } from './shell/app-shell'
@@ -59,6 +60,11 @@ const progressRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/progresso',
   component: ProgressPage,
+})
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/busca',
+  component: SearchPage,
 })
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -116,6 +122,7 @@ export const routeTree = rootRoute.addChildren([
   noteRoute,
   reviewRoute,
   progressRoute,
+  searchRoute,
   settingsRoute,
   inviteRoute,
 ])

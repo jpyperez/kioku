@@ -253,6 +253,10 @@ Responsável por — e coberto por testes antes do código:
 
 **Entregue:** `getProgressSummary` em `@kioku/data`, tela Progresso no lugar da aba Novo (a nota nova segue em `/nota/novo`, pelo botão "+ Nota" de cada baralho), heatmap de 20 semanas (cumprido / protegido / sem estudo) e conquistas sem data de desbloqueio. Dias perdidos e sem estudo aparecem iguais no heatmap (decisão do M3c) e o rótulo do dia por célula é só um tooltip (`title`); ambos ficam como seguimentos. **Segue aberto:** retenção e previsão de carga (M4); a meta diária já estava nos Ajustes.
 
+### M4a · Busca — implementado (2026-12-02)
+
+**Entregue:** `foldText`/`matchesQuery` em `@kioku/core`; `listSearchEntries`, `filterSearchEntries` e `listSearchTags` em `@kioku/data`; tela `/busca` (texto sem acento/caixa, filtros de baralho, etiqueta e estado da nota) aberta pela lupa em Baralhos. O filtro roda em memória sobre uma lista carregada de uma vez. Estado vale para a nota (uma nota com um cartão vencido entra em "Vencido"). **Segue aberto:** M4b retenção e carga prevista, M4c otimizador FSRS (no servidor, `@open-spaced-repetition/binding`, sempre FSRS-6), M4d polimento.
+
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 
 **Concluídas no M1a (2026-12-01):** `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2; validar `rolloverHour` (faixa e inteiro); export CSV com guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`); tags com espaço (regra no parser/export); import CSV com decodificação Windows-1252 (Excel brasileiro).

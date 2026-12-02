@@ -67,6 +67,21 @@ export const t = {
     goalLabel: 'Meta do dia',
     goalMet: 'Meta do dia atingida',
   },
+  search: {
+    title: 'Buscar',
+    queryLabel: 'Buscar notas',
+    deckLabel: 'Baralho',
+    tagLabel: 'Etiqueta',
+    statusLabel: 'Estado',
+    allDecks: 'Todos os baralhos',
+    allTags: 'Todas as etiquetas',
+    allStatuses: 'Todos os estados',
+    status: { new: 'Novo', learning: 'Aprendendo', learned: 'Em revisão', due: 'Vencido' },
+    results: (n: number) => `${n} ${n === 1 ? 'nota encontrada' : 'notas encontradas'}`,
+    empty: 'Nenhuma nota encontrada.',
+    noNotes: 'Você ainda não tem notas.',
+    openLink: 'Buscar',
+  },
   progress: {
     title: 'Progresso',
     summary: (current: number, longest: number) =>

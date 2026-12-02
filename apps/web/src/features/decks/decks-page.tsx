@@ -11,7 +11,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ctx, useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
-import { Button } from '../../ui/button'
+import { Button, buttonClass } from '../../ui/button'
 import { ConfirmDialog } from '../../ui/dialog'
 import { downloadText } from '../../ui/download'
 import { Menu, MenuItem } from '../../ui/menu'
@@ -70,11 +70,27 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
         <h1 className="font-content text-2xl font-semibold">{t.decks.title}</h1>
-        {rows && rows.length > 0 ? (
-          <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}>
-            {t.decks.newDeck}
-          </Button>
-        ) : null}
+        <div className="flex items-center gap-1">
+          <Link to="/busca" aria-label={t.search.openLink} className={buttonClass('ghost')}>
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </Link>
+          {rows && rows.length > 0 ? (
+            <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}>
+              {t.decks.newDeck}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {rows === undefined ? (

@@ -8,6 +8,12 @@ import { renderApp } from '../../test-render'
 afterEach(() => vi.restoreAllMocks())
 
 describe('DecksPage', () => {
+  it('tem a lupa que leva à busca', async () => {
+    renderApp('/baralhos')
+    const link = await screen.findByRole('link', { name: t.search.openLink })
+    expect(link).toHaveAttribute('href', '/busca')
+  })
+
   it('sem baralhos mostra o estado vazio com botão de criar', async () => {
     renderApp('/baralhos')
     expect(await screen.findByText(t.decks.empty)).toBeInTheDocument()
