@@ -44,8 +44,8 @@ pnpm --filter @kioku/api db:migrate  # aplica as migrações no banco de DATABAS
 Produção em `https://kioku.hyoou.dev`: o PWA estático e a API como uma função Node da Vercel na mesma origem. Só `main` publica; não há previews por PR nem banco de preview. A configuração está em [vercel.json](vercel.json):
 
 - instalação `pnpm install --frozen-lockfile`;
-- build `pnpm --filter @kioku/api db:migrate && pnpm --filter @kioku/web build`: as migrações rodam no banco de produção antes de publicar, e um erro nelas derruba o deploy;
-- a função `api/index.mjs` é montada depois que o script `vercel-build` da raiz gera `apps/api/dist/server.mjs` (esbuild, um só arquivo ESM);
+- build `pnpm --filter @kioku/api db:migrate && pnpm --filter @kioku/api build && pnpm --filter @kioku/web build`: as migrações rodam no banco de produção antes de publicar (um erro nelas derruba o deploy), depois o esbuild gera `apps/api/dist/server.mjs` (um só arquivo ESM, importado pela função `api/index.mjs`) e por fim o PWA;
+- o script `vercel-build` da raiz (`pnpm --filter @kioku/api build`) continua existindo, mas o bundle da API não depende dele: o `buildCommand` acima já o gera, mesmo que a Vercel não rode o `vercel-build` por dar precedência ao `buildCommand`;
 - região `lhr1` (Londres), a mesma do banco;
 - `/api/*` vai para a função; o resto que não é arquivo cai no SPA (`index.html`), menos `/assets/*`: um asset com hash antigo responde 404 em vez de HTML. `sw.js` sai com `Cache-Control: no-cache`;
 - só `main` publica: o `ignoreCommand` pula qualquer outro branch e também deploys sem metadados do git (por exemplo `vercel --prod` pela CLI, em que `VERCEL_GIT_COMMIT_REF` vem vazio).

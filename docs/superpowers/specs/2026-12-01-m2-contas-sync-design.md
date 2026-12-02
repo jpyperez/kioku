@@ -85,7 +85,7 @@ O Kioku funciona hoje num aparelho só, offline (M1a dados, M1b interface). O M2
 - Um projeto Vercel só de produção, ligado ao repositório, deploy a partir de `main`; previews desativados (não há banco de preview).
 - Web estático (`apps/web`) e `apps/api` como função; rewrite `/api/*` → função.
 - Variáveis: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL`.
-- Migrações do banco com Drizzle, aplicadas antes de publicar.
+- Migrações do banco com Drizzle, aplicadas antes de publicar. O `buildCommand` do `vercel.json` é `pnpm --filter @kioku/api db:migrate && pnpm --filter @kioku/api build && pnpm --filter @kioku/web build`: o bundle da API (`apps/api/dist/server.mjs`, importado por `api/index.mjs`) sai do próprio `buildCommand`, sem depender do script `vercel-build` da raiz (que continua existindo).
 - O build servido em `kioku.lab:31853` deixa de ser o alvo (o Google exige domínio público).
 - **Passos manuais do usuário, na ordem:** (1) criar o projeto no Neon e passar a connection string para a Vercel; (2) criar o cliente OAuth no Google Cloud Console (redirect `https://kioku.hyoou.dev/api/auth/callback/google`); (3) criar o projeto na Vercel e colocar as variáveis; (4) adicionar o domínio `kioku.hyoou.dev` na Vercel e o CNAME no Cloudflare (DNS only).
 
