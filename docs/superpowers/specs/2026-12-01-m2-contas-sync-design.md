@@ -49,7 +49,7 @@ O Kioku funciona hoje num aparelho só, offline (M1a dados, M1b interface). O M2
 
 ### 5.1 Contas e convites
 - **Better Auth** montado no Hono em `/api/auth/*`, só o provedor Google, cookie de sessão `SameSite=Lax`, mesma origem. Persistência no Neon.
-- **Primeiro admin:** variável `ADMIN_EMAIL` na Vercel, valor `jnr.j.pedro@gmail.com`. Quem entra com esse e-mail vira `admin` sem convite. *(decisão do usuário: o e-mail; mecanismo: minha escolha)*
+- **Primeiro admin:** variável `ADMIN_EMAIL` na Vercel, com o e-mail do admin (o valor fica só no painel). Quem entra com esse e-mail vira `admin` sem convite. *(decisão do usuário: o e-mail; mecanismo: minha escolha)*
 - **Convite (spec §9, sem mudanças de regra):** admin cria em Ajustes; o link `kioku.hyoou.dev/convite/<token>` é mostrado uma vez, só o hash do token é guardado; 7 dias; não preso a e-mail; revogável; estados pendente/usado/expirado/revogado.
 - **Como o token atravessa o OAuth:** a rota `/convite/:token` do web chama a API, que valida o convite (pendente e não expirado) e grava um cookie `httpOnly` de vida curta com o token. Em seguida o web inicia o login do Google. No hook de criação de usuário do Better Auth, se o e-mail não é o do admin, a API lê o cookie, valida o convite e permite a criação; senão recusa com erro. O convite é consumido só quando o usuário é efetivamente criado (login completo); falha no meio mantém o convite válido. O consumo precisa ser atômico (dois usos simultâneos: só um vence). *(minha escolha de mecanismo; verificar no primeiro passo do plano que o hook enxerga cookies da requisição)*
 - Usuário já existente entra sem convite. Sem convite válido e sem conta, o login é recusado com mensagem clara.

@@ -47,27 +47,28 @@ Produção em `https://kioku.hyoou.dev`: o PWA estático e a API como uma funç�
 - build `pnpm --filter @kioku/api db:migrate && pnpm --filter @kioku/web build`: as migrações rodam no banco de produção antes de publicar, e um erro nelas derruba o deploy;
 - a função `api/index.mjs` é montada depois que o script `vercel-build` da raiz gera `apps/api/dist/server.mjs` (esbuild, um só arquivo ESM);
 - região `lhr1` (Londres), a mesma do banco;
-- `/api/*` vai para a função, o resto cai no SPA (`index.html`); `sw.js` sai com `Cache-Control: no-cache`.
+- `/api/*` vai para a função; o resto que não é arquivo cai no SPA (`index.html`), menos `/assets/*`: um asset com hash antigo responde 404 em vez de HTML. `sw.js` sai com `Cache-Control: no-cache`;
+- só `main` publica: o `ignoreCommand` pula qualquer outro branch e também deploys sem metadados do git (por exemplo `vercel --prod` pela CLI, em que `VERCEL_GIT_COMMIT_REF` vem vazio).
 
 ### Variáveis de ambiente
 
 Todas obrigatórias. Se faltar alguma, a função não sobe e o log lista só os nomes que faltam. Modelo em [apps/api/.env.example](apps/api/.env.example).
 
-| Variável | Conteúdo |
-|---|---|
-| `DATABASE_URL` | connection string do Neon com `-pooler` no host |
-| `BETTER_AUTH_SECRET` | segredo aleatório de 32+ bytes (`openssl rand -base64 32`) |
-| `BETTER_AUTH_URL` | `https://kioku.hyoou.dev` |
-| `GOOGLE_CLIENT_ID` | ID do cliente OAuth do Google |
-| `GOOGLE_CLIENT_SECRET` | segredo do cliente OAuth do Google |
-| `ADMIN_EMAIL` | e-mail da conta Google que vira admin no primeiro login |
+| Variável               | Conteúdo                                                   |
+| ---------------------- | ---------------------------------------------------------- |
+| `DATABASE_URL`         | connection string do Neon com `-pooler` no host            |
+| `BETTER_AUTH_SECRET`   | segredo aleatório de 32+ bytes (`openssl rand -base64 32`) |
+| `BETTER_AUTH_URL`      | `https://kioku.hyoou.dev`                                  |
+| `GOOGLE_CLIENT_ID`     | ID do cliente OAuth do Google                              |
+| `GOOGLE_CLIENT_SECRET` | segredo do cliente OAuth do Google                         |
+| `ADMIN_EMAIL`          | e-mail da conta Google que vira admin no primeiro login    |
 
 Segredos nunca entram no git nem no chat; só no painel da Vercel.
 
 ### Configuração manual, na ordem
 
 1. **Neon:** projeto na região Londres (`aws-eu-west-2`), com Neon Auth e Data API desligados. Copie a connection string **pooled** (host com `-pooler`).
-2. **Google Cloud Console:** crie um cliente OAuth do tipo "Aplicativo da Web" com os URIs de redirecionamento `https://kioku.hyoou.dev/api/auth/callback/google` e, para testar local, `http://localhost:5173/api/auth/callback/google`.
+2. **Google Cloud Console:** crie um cliente OAuth do tipo "Aplicativo da Web" com os URIs de redirecionamento `https://kioku.hyoou.dev/api/auth/callback/google` e, opcionalmente, `http://localhost:5173/api/auth/callback/google` (para um teste local futuro: hoje o `pnpm --filter @kioku/api dev` usa login falso e não fala com o Google).
 3. **Vercel:** crie o projeto ligado a `github.com/jpyperez/kioku`, com o diretório raiz = raiz do repositório (o `vercel.json` define o resto). Cadastre as seis variáveis no escopo **Production**, com os segredos (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`) marcados como **Sensitive**.
 4. **Domínio:** adicione `kioku.hyoou.dev` ao projeto na Vercel e, no Cloudflare, o CNAME `kioku` → `cname.vercel-dns.com` com o **proxy desligado** (DNS only).
 5. Faça merge em `main` e espere o deploy.
