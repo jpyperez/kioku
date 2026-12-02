@@ -119,5 +119,20 @@ export const invites = pgTable('invites', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
 })
 
+// Assinaturas Web Push (M3b): `id` é o sha256 hex do endpoint; `lastSentStudyDay` evita lembrar 2x no dia.
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: ms('created_at').notNull(),
+    lastSentStudyDay: text('last_sent_study_day'),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+)
+
 // Tabelas do Better Auth (geradas pela CLI) entram no mesmo esquema do Drizzle e do drizzle-kit.
 export * from './auth-schema'

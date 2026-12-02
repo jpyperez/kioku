@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ENV_NAMES, loadEnv } from './env'
+import { loadPushConfig } from './push/config'
 
 const full = {
   DATABASE_URL: 'postgres://u:segredo-db@host-pooler/db',
@@ -42,5 +43,29 @@ describe('loadEnv', () => {
 
   it('ignora variáveis extras', () => {
     expect(loadEnv({ ...full, PATH: '/usr/bin' })).toEqual(full)
+  })
+})
+
+describe('loadPushConfig', () => {
+  const vars = {
+    VAPID_PUBLIC_KEY: 'pub',
+    VAPID_PRIVATE_KEY: 'priv',
+    VAPID_SUBJECT: 'mailto:admin@example.test',
+    CRON_SECRET: 'cron',
+  }
+
+  it('devolve null se faltar uma variável', () => {
+    expect(loadPushConfig({})).toBeNull()
+    expect(loadPushConfig({ ...vars, CRON_SECRET: undefined })).toBeNull()
+    expect(loadPushConfig({ ...vars, VAPID_SUBJECT: '  ' })).toBeNull()
+  })
+
+  it('devolve a config completa', () => {
+    expect(loadPushConfig(vars)).toEqual({
+      publicKey: 'pub',
+      privateKey: 'priv',
+      subject: 'mailto:admin@example.test',
+      cronSecret: 'cron',
+    })
   })
 })

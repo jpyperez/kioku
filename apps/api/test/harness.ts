@@ -3,14 +3,14 @@ import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import type { Hono } from 'hono'
-import { type AuthPort, createApp } from '../src/app'
+import { type AppDeps, type AuthPort, createApp } from '../src/app'
 import type { Db } from '../src/db/client'
 import * as schema from '../src/db/schema'
 
 export const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url))
 
 export async function createTestApp(
-  opts: { authHandler?: (req: Request) => Promise<Response> } = {},
+  opts: { authHandler?: (req: Request) => Promise<Response>; push?: AppDeps['push'] } = {},
 ): Promise<{
   app: Hono
   db: Db
@@ -42,6 +42,7 @@ export async function createTestApp(
     db,
     auth,
     ...(opts.authHandler ? { authHandler: opts.authHandler } : {}),
+    ...(opts.push ? { push: opts.push } : {}),
     env: { adminEmail: 'admin@example.test', baseUrl: 'https://kioku.test' },
   })
 

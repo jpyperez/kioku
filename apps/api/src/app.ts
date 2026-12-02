@@ -2,8 +2,11 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { Db } from './db/client'
 import { errorTag } from './log'
+import type { PushConfig } from './push/config'
+import type { PushSender } from './push/types'
 import { requireJson } from './require-json'
 import { inviteAcceptRoute, inviteAdminRoutes } from './routes/invites'
+import { pushPublicRoute, pushSubscribeRoutes } from './routes/push'
 import { applySync } from './sync/handler'
 import { syncRequestSchema } from './sync/schemas'
 
@@ -24,6 +27,8 @@ export interface AppDeps {
   /** Better Auth (`auth.handler`); sem ele `/api/auth/*` não é montado (harness). */
   authHandler?: (req: Request) => Promise<Response>
   env: { adminEmail: string; baseUrl: string }
+  /** Lembrete por Web Push; sem ele as rotas de push respondem 503. */
+  push?: { config: PushConfig; send: PushSender; now?: () => number }
 }
 
 type Env = { Variables: { user: AuthUser } }
@@ -51,6 +56,7 @@ export function createApp(deps: AppDeps): Hono {
   const authHandler = deps.authHandler
   if (authHandler) api.on(['GET', 'POST'], '/auth/*', (c) => authHandler(c.req.raw))
   api.route('/', inviteAcceptRoute(deps.db))
+  api.route('/', pushPublicRoute(deps.push?.config))
 
   const protectedApi = new Hono<Env>()
   protectedApi.use('*', async (c, next) => {
@@ -91,6 +97,10 @@ export function createApp(deps: AppDeps): Hono {
       return c.json({ error: 'server' }, 500)
     }
   })
+  protectedApi.route(
+    '/',
+    pushSubscribeRoutes(deps.db, deps.push !== undefined, deps.push?.now ?? Date.now),
+  )
   protectedApi.route('/', inviteAdminRoutes(deps.db, deps.env.baseUrl))
   api.route('/', protectedApi)
 
