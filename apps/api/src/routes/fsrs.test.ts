@@ -46,4 +46,41 @@ describe('rota do cron da otimização FSRS', () => {
     expect(res.status).toBe(500)
     expect(JSON.stringify(await res.json())).not.toContain('segredo-do-banco')
   })
+
+  it('sonda: sem segredo 401; com segredo roda a otimização sintética e devolve ok e o tempo', async () => {
+    const calls: number[] = []
+    const probeFsrs = {
+      cronSecret: 'segredo-cron',
+      optimize: (async (items) => {
+        calls.push(items.length)
+        return { params: Array.from({ length: 21 }, () => 1), lossBefore: 0.5, lossAfter: 0.4 }
+      }) as OptimizeFn,
+    }
+    const { app } = await createTestApp({ fsrs: probeFsrs })
+    expect((await app.request('/api/fsrs/probe')).status).toBe(401)
+    const res = await app.request('/api/fsrs/probe', auth('segredo-cron'))
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ok: boolean; ms: number; items: number }
+    expect(body.ok).toBe(true)
+    expect(body.items).toBeGreaterThan(1000)
+    expect(typeof body.ms).toBe('number')
+    expect(calls).toHaveLength(1)
+  })
+
+  it('sonda: falha do binding vira ok:false com 500, sem vazar a mensagem', async () => {
+    const bad = {
+      cronSecret: 'segredo-cron',
+      optimize: (async () => {
+        throw new Error('caminho-secreto')
+      }) as OptimizeFn,
+    }
+    const { app } = await createTestApp({ fsrs: bad })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await app.request('/api/fsrs/probe', auth('segredo-cron'))
+    spy.mockRestore()
+    expect(res.status).toBe(500)
+    const text = JSON.stringify(await res.json())
+    expect(text).toContain('"ok":false')
+    expect(text).not.toContain('caminho-secreto')
+  })
 })
