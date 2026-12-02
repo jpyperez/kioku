@@ -15,9 +15,9 @@ function isEditable(el: EventTarget | null): boolean {
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
 }
 
-export function ReviewPage({ deckId }: { deckId?: string | undefined }) {
+export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more?: boolean }) {
   const navigate = useNavigate()
-  const { state, reveal, rate } = useReviewSession(deckId)
+  const { state, reveal, rate } = useReviewSession(deckId, undefined, more)
   const decks = useLiveData(listDecks)
   const deckName = deckId ? (decks?.find((d) => d.id === deckId)?.name ?? '') : t.review.all
 

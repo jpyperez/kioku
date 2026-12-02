@@ -16,6 +16,8 @@ export interface DeckCounts {
   learning: number
   /** Aprendidos: já em revisão espaçada. */
   learned: number
+  /** Quando o próximo cartão ainda não vencido vence (ms), ou null se não há. */
+  nextDue: number | null
 }
 
 export interface TodaySummary {
@@ -23,6 +25,8 @@ export interface TodaySummary {
   reviewedToday: number
   goal: DailyGoal
   goalMet: boolean
+  /** Limite diário de novos configurado (0 = não estudar novos). */
+  newPerDay: number
   dueTotal: number
   /** min(novos totais, orçamento de novos que sobra hoje). */
   newToday: number
@@ -51,6 +55,10 @@ export async function getDeckCounts(ctx: Ctx): Promise<DeckCounts[]> {
       total: mine.length,
       learning: mine.filter((r) => !r.isNew && cardStage(r.memory) === 'learning').length,
       learned: mine.filter((r) => !r.isNew && cardStage(r.memory) === 'learned').length,
+      nextDue: mine.reduce<number | null>(
+        (min, r) => (!r.isNew && r.due > now && (min === null || r.due < min) ? r.due : min),
+        null,
+      ),
     }
   })
 }
@@ -78,8 +86,21 @@ export async function getTodaySummary(ctx: Ctx): Promise<TodaySummary> {
     reviewedToday: countReviews(todays, studyDay),
     goal: settings.dailyGoal,
     goalMet: mark > 0,
+    newPerDay: settings.newPerDay,
     dueTotal,
     newToday,
     estimatedMs: Math.round((dueTotal + newToday) * avg),
   }
+}
+
+/** Por nota do baralho: quando vence o cartão mais próximo (só já estudados). Nota só com novos fica de fora. */
+export async function getNoteNextDue(ctx: Ctx, deckId: string): Promise<Map<string, number>> {
+  const rows = await ctx.db.cardState.where('deckId').equals(deckId).toArray()
+  const out = new Map<string, number>()
+  for (const r of rows) {
+    if (!r.active || r.isNew) continue
+    const cur = out.get(r.noteId)
+    if (cur === undefined || r.due < cur) out.set(r.noteId, r.due)
+  }
+  return out
 }

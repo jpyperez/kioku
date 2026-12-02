@@ -90,6 +90,13 @@ export const t = {
     back: 'Voltar para Baralhos',
     actionsFor: (name: string) => `Ações de ${name}`,
     notesCount: (n: number) => `${n} ${n === 1 ? 'nota' : 'notas'}`,
+    allSet: 'Tudo pronto por enquanto!',
+    nextCards: (when: string) => `Mais cartões para praticar ${when}`,
+    toStudyNow: (due: number, news: number) =>
+      `${due} ${due === 1 ? 'vencido' : 'vencidos'} · ${news} ${news === 1 ? 'novo' : 'novos'}`,
+    stageLearned: 'Aprendidos',
+    stageLearning: 'Em aprendizado',
+    stageNew: 'Novos',
     dueCount: (n: number) => `${n} ${n === 1 ? 'vencido' : 'vencidos'}`,
   },
   editor: {

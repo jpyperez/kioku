@@ -48,8 +48,10 @@ const noteRoute = createRoute({
 const reviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/revisao',
-  validateSearch: (s: Record<string, unknown>): { deck?: string } =>
-    typeof s.deck === 'string' ? { deck: s.deck } : {},
+  validateSearch: (s: Record<string, unknown>): { deck?: string; mais?: true } => ({
+    ...(typeof s.deck === 'string' ? { deck: s.deck } : {}),
+    ...(s.mais === true || s.mais === 'true' ? { mais: true as const } : {}),
+  }),
   component: ReviewRoute,
 })
 const settingsRoute = createRoute({
@@ -86,8 +88,8 @@ function DeckNotesRoute() {
 }
 
 function ReviewRoute() {
-  const { deck } = reviewRoute.useSearch()
-  return <ReviewPage deckId={deck} />
+  const { deck, mais } = reviewRoute.useSearch()
+  return <ReviewPage deckId={deck} more={mais === true} />
 }
 
 function NewNotePage() {

@@ -44,11 +44,11 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 /**
  * Fila do estudo: vencidos primeiro, na ordem do espaçamento (mais atrasado antes); depois os
  * novos, em ordem aleatória. O sorteio vale também para QUAIS novos entram quando há mais novos
- * que o orçamento do dia. Calculada uma vez por sessão de estudo, então a ordem não muda no meio.
+ * que o orçamento do dia (`more` soma mais um lote de newPerDay). Calculada uma vez por sessão de estudo, então a ordem não muda no meio.
  */
 export async function getQueue(
   ctx: Ctx,
-  opts: { deckId?: string; random?: () => number } = {},
+  opts: { deckId?: string; random?: () => number; more?: boolean } = {},
 ): Promise<QueueItem[]> {
   const now = ctx.now()
   const [rows, notes, decks] = await Promise.all([
@@ -76,7 +76,8 @@ export async function getQueue(
   const due = usable
     .filter((r) => !r.isNew && r.due <= now)
     .sort((a, b) => a.due - b.due || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const budget = await newBudgetLeft(ctx)
+  // `more`: o usuário quer passar do limite do dia; entra mais um lote de newPerDay novos.
+  const budget = (await newBudgetLeft(ctx)) + (opts.more ? (await getSettings(ctx)).newPerDay : 0)
   const created = (r: CardStateRow) => liveNotes.get(r.noteId)?.createdAt ?? 0
   const newCards = usable
     .filter((r) => r.isNew)

@@ -27,7 +27,16 @@ describe('getDeckCounts', () => {
     const { ctx } = await setup()
     const d = await createDeck(ctx, 'Vazio')
     expect(await getDeckCounts(ctx)).toEqual([
-      { deckId: d.id, name: 'Vazio', due: 0, newCards: 0, total: 0, learning: 0, learned: 0 },
+      {
+        deckId: d.id,
+        name: 'Vazio',
+        due: 0,
+        newCards: 0,
+        total: 0,
+        learning: 0,
+        learned: 0,
+        nextDue: null,
+      },
     ])
   })
 
@@ -45,8 +54,26 @@ describe('getDeckCounts', () => {
     ctx.advance(24 * 3600 * 1000)
     const counts = await getDeckCounts(ctx)
     expect(counts).toEqual([
-      { deckId: a.id, name: 'A', due: 2, newCards: 1, total: 3, learning: 2, learned: 0 },
-      { deckId: b.id, name: 'B', due: 0, newCards: 2, total: 2, learning: 0, learned: 0 },
+      {
+        deckId: a.id,
+        name: 'A',
+        due: 2,
+        newCards: 1,
+        total: 3,
+        learning: 2,
+        learned: 0,
+        nextDue: null,
+      },
+      {
+        deckId: b.id,
+        name: 'B',
+        due: 0,
+        newCards: 2,
+        total: 2,
+        learning: 0,
+        learned: 0,
+        nextDue: null,
+      },
     ])
   })
 

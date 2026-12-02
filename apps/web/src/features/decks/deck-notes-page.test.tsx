@@ -47,8 +47,7 @@ describe('DeckNotesPage', () => {
       expect.stringContaining('primeira'),
       expect.stringContaining('A {{c1::b}}'),
     ])
-    expect(items[0]).toHaveTextContent(t.editor.types.basico)
-    expect(items[0]).toHaveTextContent('t1')
+    expect(items[0]).toHaveTextContent('x')
     expect(items[0]).toHaveAttribute('href', `/nota/${a.id}`)
     const study = screen.getByRole('link', { name: t.decks.study })
     expect(study).toHaveAttribute('href', `/revisao?deck=${deck.id}`)

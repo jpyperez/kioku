@@ -40,7 +40,11 @@ function isGone(e: unknown): boolean {
  * Sessão de revisão sobre um instantâneo da fila tirado ao abrir. Cada nota é gravada na hora.
  * `nowMs` mede a duração (padrão: o relógio do ctx).
  */
-export function useReviewSession(deckId?: string, nowMs: () => number = () => ctx.now()) {
+export function useReviewSession(
+  deckId?: string,
+  nowMs: () => number = () => ctx.now(),
+  more = false,
+) {
   const [state, setState] = useState<SessionState>({ status: 'loading' })
   const queue = useRef<QueueItem[]>([])
   const shownAt = useRef(0)
@@ -78,7 +82,7 @@ export function useReviewSession(deckId?: string, nowMs: () => number = () => ct
     stats.current = { reviewed: 0, totalMs: 0, goalMetNow: false }
     setState({ status: 'loading' })
     void (async () => {
-      const q = await getQueue(ctx, deckId === undefined ? {} : { deckId })
+      const q = await getQueue(ctx, { ...(deckId === undefined ? {} : { deckId }), more })
       if (cancelled) return
       queue.current = q
       if (q.length === 0) {
@@ -90,7 +94,7 @@ export function useReviewSession(deckId?: string, nowMs: () => number = () => ct
     return () => {
       cancelled = true
     }
-  }, [deckId, showFrom])
+  }, [deckId, more, showFrom])
 
   const reveal = useCallback(() => {
     const s = stateRef.current

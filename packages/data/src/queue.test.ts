@@ -57,6 +57,18 @@ describe('getQueue', () => {
     expect(q.every((i) => i.isNew)).toBe(true)
   })
 
+  it('more: soma newPerDay novos além do orçamento que sobra', async () => {
+    const { ctx, add } = await setup(2)
+    for (const f of ['a', 'b', 'c', 'd', 'e']) await add(f)
+    expect(await getQueue(ctx)).toHaveLength(2)
+    expect(await getQueue(ctx, { more: true })).toHaveLength(4)
+    // orçamento esgotado: ainda assim vêm newPerDay novos
+    const first = await getQueue(ctx)
+    for (const [i, item] of first.entries()) await logReview(ctx, item.cardId, ctx.now(), `l${i}`)
+    expect(await getQueue(ctx)).toHaveLength(0)
+    expect(await getQueue(ctx, { more: true })).toHaveLength(2)
+  })
+
   it('novos vêm em ordem aleatória e o sorteio escolhe quais entram no orçamento', async () => {
     const { ctx, add } = await setup(2)
     const a = await add('a')

@@ -55,7 +55,13 @@ export function TodayPage() {
   function studyRow(d: DeckCounts) {
     const news = summary.newToday > 0 ? d.newCards : 0
     const available = d.due + news > 0
-    const counts = available ? t.today.deckCounts(d.due, news) : t.today.nothingToStudy
+    // Nada dentro do limite do dia, mas sobram novos: o Estudar libera mais um lote (até o limite
+    // diário), em vez de ficar apagado.
+    const extra = !available && summary.newPerDay > 0 && summary.newToday === 0 && d.newCards > 0
+    const counts =
+      available || extra
+        ? t.today.deckCounts(d.due, available ? news : d.newCards)
+        : t.today.nothingToStudy
     return (
       <>
         <div className="flex items-center gap-3">
@@ -65,10 +71,10 @@ export function TodayPage() {
               {d.total > 0 ? `${t.today.learnedOf(d.learned, d.total)} · ${counts}` : counts}
             </p>
           </div>
-          {available ? (
+          {available || extra ? (
             <Link
               to="/revisao"
-              search={{ deck: d.deckId }}
+              search={extra ? { deck: d.deckId, mais: true } : { deck: d.deckId }}
               className={buttonClass('primary', '', 'sm')}
             >
               {t.decks.study}

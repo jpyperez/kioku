@@ -39,12 +39,30 @@ describe('observação com liveQuery', () => {
     try {
       const first = await c.until(1)
       expect(first[0]).toEqual([
-        { deckId: deck.id, name: 'A', due: 0, newCards: 0, total: 0, learning: 0, learned: 0 },
+        {
+          deckId: deck.id,
+          name: 'A',
+          due: 0,
+          newCards: 0,
+          total: 0,
+          learning: 0,
+          learned: 0,
+          nextDue: null,
+        },
       ])
       await createNote(ctx, { deckId: deck.id, type: 'basico', front: 'f', back: 'v', tags: [] })
       const all = await c.until(2)
       expect(all.at(-1)).toEqual([
-        { deckId: deck.id, name: 'A', due: 0, newCards: 1, total: 1, learning: 0, learned: 0 },
+        {
+          deckId: deck.id,
+          name: 'A',
+          due: 0,
+          newCards: 1,
+          total: 1,
+          learning: 0,
+          learned: 0,
+          nextDue: null,
+        },
       ])
     } finally {
       c.unsubscribe()
