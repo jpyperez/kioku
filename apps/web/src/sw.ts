@@ -11,8 +11,23 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 const DEFAULT_TITLE = 'Kioku'
 const DEFAULT_BODY = 'Você tem cartões para revisar hoje.'
 
+/** Devolve `url` como caminho+query+hash se for da mesma origem; senão `/`. */
+function sameOriginPath(url: string | undefined, origin: string): string {
+  if (!url) return '/'
+  try {
+    const parsed = new URL(url, origin)
+    if (parsed.origin !== origin) return '/'
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return '/'
+  }
+}
+
 /** Converte o payload do push em título e opções da notificação. Nunca lança. */
-export function pushNotification(data: unknown): { title: string; options: NotificationOptions } {
+export function pushNotification(
+  data: unknown,
+  origin: string = globalThis.location?.origin ?? 'http://localhost',
+): { title: string; options: NotificationOptions } {
   const obj = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined)
   return {
@@ -21,7 +36,7 @@ export function pushNotification(data: unknown): { title: string; options: Notif
       body: str(obj.body) ?? DEFAULT_BODY,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      data: { url: str(obj.url) ?? '/' },
+      data: { url: sameOriginPath(str(obj.url), origin) },
     },
   }
 }

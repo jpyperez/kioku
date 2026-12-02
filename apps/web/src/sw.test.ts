@@ -23,6 +23,22 @@ describe('pushNotification', () => {
   })
 })
 
+describe('pushNotification: url do payload', () => {
+  const origin = 'https://kioku.hyoou.dev'
+  const urlOf = (url: string) => pushNotification({ url }, origin).options.data
+
+  it('rejeita URL externa e javascript:, caindo em /', () => {
+    expect(urlOf('https://evil.example/x')).toEqual({ url: '/' })
+    expect(urlOf('//evil.example')).toEqual({ url: '/' })
+    expect(urlOf('javascript:alert(1)')).toEqual({ url: '/' })
+  })
+
+  it('mantém caminho relativo e URL absoluta da mesma origem (como caminho)', () => {
+    expect(urlOf('/revisar?x=1#a')).toEqual({ url: '/revisar?x=1#a' })
+    expect(urlOf('https://kioku.hyoou.dev/revisar?x=1#a')).toEqual({ url: '/revisar?x=1#a' })
+  })
+})
+
 describe('focusOrOpen', () => {
   it('foca a janela existente', async () => {
     const focus = vi.fn().mockResolvedValue(undefined)
