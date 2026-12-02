@@ -1,10 +1,22 @@
+import { existsSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { defaultFsrs6Params, type FsrsItem, validateFsrs6Params } from '@kioku/core'
 
 type Binding = typeof import('@open-spaced-repetition/binding')
 
-// Importado só quando o cron roda: se o binário nativo não carregar, só a otimização falha,
-// nunca a API inteira na importação.
-const loadBinding = (): Promise<Binding> => import('@open-spaced-repetition/binding')
+// Carregado só quando o cron roda: se o binário nativo falhar, só a otimização falha, nunca a
+// API inteira na importação. Em produção o binário vem embutido no bundle (ver scripts/build.mjs).
+async function loadBinding(): Promise<Binding> {
+  const { default: blob } = await import('virtual:fsrs-native')
+  if (blob && blob.platform === process.platform && blob.arch === process.arch) {
+    const path = join(tmpdir(), `kioku-${blob.file}`)
+    if (!existsSync(path)) writeFileSync(path, gunzipSync(Buffer.from(blob.gz64, 'base64')))
+    process.env.NAPI_RS_NATIVE_LIBRARY_PATH = path
+  }
+  return import('@open-spaced-repetition/binding')
+}
 
 export interface OptimizeResult {
   params: number[]
