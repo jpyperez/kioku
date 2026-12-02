@@ -20,7 +20,8 @@ Monorepo pnpm.
 - `packages/core` (`@kioku/core`): domínio puro, sem I/O. Contém FSRS, notas e cloze, dia de estudo, meta diária, sequência, conquistas, merge de sync e CSV.
 - `packages/data` (`@kioku/data`): camada de dados offline (Dexie): baralhos, notas, fila, revisão, resumo, CSV e backup.
 - `apps/web` (`@kioku/web`): PWA (Vite + React). Veja [apps/web/README.md](apps/web/README.md).
-- `apps/api`: virá no M2.
+- `apps/api` (`@kioku/api`): API Hono (Better Auth com Google, convites, sincronização) com Drizzle no Neon. `src/server.ts` é a montagem de produção; `src/dev.ts` é um servidor local com autenticação falsa, só para desenvolvimento.
+- `api/index.mjs`: a função da Vercel; reexporta o bundle `apps/api/dist/server.mjs`.
 
 ## Comandos
 
@@ -33,4 +34,52 @@ pnpm format     # formata o código (biome)
 pnpm --filter @kioku/web dev      # app em http://localhost:5173
 pnpm --filter @kioku/web build    # build de produção (dist/, com service worker)
 pnpm test:e2e                     # E2E do fluxo de estudo (Playwright; precisa de `playwright install chromium`)
+pnpm --filter @kioku/api dev      # API local em http://localhost:8787 (PGlite, login falso; recusa DATABASE_URL)
+pnpm --filter @kioku/api build    # bundle de produção da API (dist/server.mjs)
+pnpm --filter @kioku/api db:migrate  # aplica as migrações no banco de DATABASE_URL
 ```
+
+## Deploy (Vercel + Neon)
+
+Produção em `https://kioku.hyoou.dev`: o PWA estático e a API como uma função Node da Vercel na mesma origem. Só `main` publica; não há previews por PR nem banco de preview. A configuração está em [vercel.json](vercel.json):
+
+- instalação `pnpm install --frozen-lockfile`;
+- build `pnpm --filter @kioku/api db:migrate && pnpm --filter @kioku/api build && pnpm --filter @kioku/web build`: as migrações rodam no banco de produção antes de publicar (um erro nelas derruba o deploy), depois o esbuild gera `apps/api/dist/server.mjs` (um só arquivo ESM, importado pela função `api/index.mjs`) e por fim o PWA;
+- o script `vercel-build` da raiz (`pnpm --filter @kioku/api build`) continua existindo, mas o bundle da API não depende dele: o `buildCommand` acima já o gera, mesmo que a Vercel não rode o `vercel-build` por dar precedência ao `buildCommand`;
+- região `lhr1` (Londres), a mesma do banco;
+- `/api/*` vai para a função; o resto que não é arquivo cai no SPA (`index.html`), menos `/assets/*`: um asset com hash antigo responde 404 em vez de HTML. `sw.js` sai com `Cache-Control: no-cache`;
+- só `main` publica: o `ignoreCommand` pula qualquer outro branch e também deploys sem metadados do git (por exemplo `vercel --prod` pela CLI, em que `VERCEL_GIT_COMMIT_REF` vem vazio).
+
+### Variáveis de ambiente
+
+Todas obrigatórias. Se faltar alguma, a função não sobe e o log lista só os nomes que faltam. Modelo em [apps/api/.env.example](apps/api/.env.example).
+
+| Variável               | Conteúdo                                                   |
+| ---------------------- | ---------------------------------------------------------- |
+| `DATABASE_URL`         | connection string do Neon com `-pooler` no host            |
+| `BETTER_AUTH_SECRET`   | segredo aleatório de 32+ bytes (`openssl rand -base64 32`) |
+| `BETTER_AUTH_URL`      | `https://kioku.hyoou.dev`                                  |
+| `GOOGLE_CLIENT_ID`     | ID do cliente OAuth do Google                              |
+| `GOOGLE_CLIENT_SECRET` | segredo do cliente OAuth do Google                         |
+| `ADMIN_EMAIL`          | e-mail da conta Google que vira admin no primeiro login    |
+
+Para migrar à mão, `DATABASE_URL_UNPOOLED` (opcional, a connection string direta do Neon, sem `-pooler`) tem prioridade sobre `DATABASE_URL` no `db:migrate`; a API em produção só lê `DATABASE_URL`.
+
+Segredos nunca entram no git nem no chat; só no painel da Vercel.
+
+### Configuração manual, na ordem
+
+1. **Neon:** projeto na região Londres (`aws-eu-west-2`), com Neon Auth e Data API desligados. Copie a connection string **pooled** (host com `-pooler`).
+2. **Google Cloud Console:** crie um cliente OAuth do tipo "Aplicativo da Web" com os URIs de redirecionamento `https://kioku.hyoou.dev/api/auth/callback/google` e, opcionalmente, `http://localhost:5173/api/auth/callback/google` (para um teste local futuro: hoje o `pnpm --filter @kioku/api dev` usa login falso e não fala com o Google).
+3. **Vercel:** crie o projeto ligado a `github.com/jpyperez/kioku`, com o diretório raiz = raiz do repositório (o `vercel.json` define o resto). Cadastre as seis variáveis no escopo **Production**, com os segredos (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`) marcados como **Sensitive**.
+4. **Domínio:** adicione `kioku.hyoou.dev` ao projeto na Vercel e, no Cloudflare, o CNAME `kioku` → `cname.vercel-dns.com` com o **proxy desligado** (DNS only).
+5. Faça merge em `main` e espere o deploy.
+
+### Verificação em produção
+
+- [ ] `GET https://kioku.hyoou.dev/api/health` responde `{"ok":true}`.
+- [ ] Entrar com a conta Google de `ADMIN_EMAIL`: a conta vira admin (Ajustes mostra a gestão de convites).
+- [ ] Criar um baralho e uma nota.
+- [ ] Criar um convite e abrir o link numa janela anônima com **outra** conta Google: o cadastro entra.
+- [ ] Tentar entrar com uma terceira conta, sem convite: é recusada.
+- [ ] No iPhone: instalar o PWA, entrar, ativar o modo avião, estudar, reconectar e conferir no computador que as revisões chegaram.

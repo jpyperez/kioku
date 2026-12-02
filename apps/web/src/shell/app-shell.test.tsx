@@ -1,13 +1,20 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { SessionContext } from '../auth/session'
 import { createAppRouter } from '../router'
 import { t } from '../strings/pt-BR'
+import { signedInSession } from '../test-render'
+import { isPublicPath } from './app-shell'
 
 describe('AppShell', () => {
   it('mostra os 4 destinos, marca o atual e tem uma única região de rolagem', async () => {
     const router = createAppRouter(createMemoryHistory({ initialEntries: ['/baralhos'] }))
-    const { container } = render(<RouterProvider router={router} />)
+    const { container } = render(
+      <SessionContext.Provider value={signedInSession}>
+        <RouterProvider router={router} />
+      </SessionContext.Provider>,
+    )
     const nav = await screen.findByRole('navigation')
     for (const label of [t.nav.today, t.nav.decks, t.nav.new, t.nav.settings]) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument()
@@ -18,5 +25,11 @@ describe('AppShell', () => {
     )
     expect(within(nav).getByRole('link', { name: t.nav.today })).not.toHaveAttribute('aria-current')
     expect(container.querySelectorAll('[data-scroll-root]')).toHaveLength(1)
+  })
+
+  it('rotas públicas (convite) ficam fora do portão de login', () => {
+    expect(isPublicPath('/convite/abc')).toBe(true)
+    expect(isPublicPath('/baralhos')).toBe(false)
+    expect(isPublicPath('/')).toBe(false)
   })
 })

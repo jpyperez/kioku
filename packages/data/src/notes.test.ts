@@ -84,6 +84,44 @@ describe('createNote', () => {
     expect(await ctx.db.cardState.count()).toBe(0)
   })
 
+  it('texto acima dos limites do servidor ou mal formado lança invalid_note sem gravar', async () => {
+    const { ctx, input } = await setup()
+    const bad = [
+      input({ front: 'x'.repeat(100_001) }),
+      input({ back: 'x'.repeat(100_001) }),
+      input({ tags: Array.from({ length: 51 }, (_, i) => `t${i}`) }),
+      input({ tags: ['t'.repeat(201)] }),
+      input({ front: 'a\u0000b' }),
+      input({ back: 'a\uD800' }),
+      input({ tags: ['ok', 'x\uDC00'] }),
+    ]
+    for (const b of bad) {
+      const err = await createNote(ctx, b).catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(DataError)
+      expect(err).toMatchObject({ code: 'invalid_note' })
+    }
+    expect(await ctx.db.notes.count()).toBe(0)
+    // limites exatos passam
+    const ok = await createNote(
+      ctx,
+      input({
+        front: 'x'.repeat(100_000),
+        back: 'y'.repeat(100_000),
+        tags: Array.from({ length: 50 }, (_, i) => `${i}`.padEnd(200, 't')),
+      }),
+    )
+    expect(ok.tags).toHaveLength(50)
+  })
+
+  it('updateNote também recusa texto acima do limite', async () => {
+    const { ctx, input } = await setup()
+    const n = await createNote(ctx, input())
+    await expect(updateNote(ctx, n.id, { back: 'x'.repeat(100_001) })).rejects.toMatchObject({
+      code: 'invalid_note',
+    })
+    expect((await ctx.db.notes.get(n.id))?.back).toBe(n.back)
+  })
+
   it('baralho inexistente ou apagado lança deck_not_found', async () => {
     const { ctx, deck, input } = await setup()
     await expect(createNote(ctx, input({ deckId: 'nada' }))).rejects.toMatchObject({

@@ -4,6 +4,15 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/** Opções do Workbox; exportadas para o teste conferir sem montar o plugin. */
+export const workboxOptions = {
+  globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
+  navigateFallback: 'index.html',
+  // O callback do OAuth (/api/auth/callback/google) é uma navegação; o SW não pode devolver a casca.
+  navigateFallbackDenylist: [/^\/api\//],
+  cleanupOutdatedCaches: true,
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -13,11 +22,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png'],
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
-        navigateFallback: 'index.html',
-        cleanupOutdatedCaches: true,
-      },
+      workbox: workboxOptions,
       manifest: {
         name: 'Kioku',
         short_name: 'Kioku',
@@ -40,6 +45,7 @@ export default defineConfig({
       },
     }),
   ],
+  server: { proxy: { '/api': 'http://localhost:8787' } },
   test: {
     environment: 'jsdom',
     globals: true,

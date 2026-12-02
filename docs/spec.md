@@ -146,9 +146,10 @@ A {{c1::mitocôndria}} produz {{c2::ATP}};;lacuna;Biologia;celula
 | Modelo | **Local-first**: banco principal no aparelho (IndexedDB via Dexie); servidor sincroniza. (Q24) |
 | Front | TypeScript + Vite + React SPA, TanStack Router, vite-plugin-pwa. (Q26) |
 | UI | Tailwind CSS v4 + primitivos Radix sem estilo (padrão shadcn, copiados e restilizados). (Q33) |
-| Back | Hono na Vercel (functions), Postgres no Neon. (Q27) |
+| Back | Hono na Vercel (função Node, região `lhr1`/Londres), Postgres no Neon (`aws-eu-west-2`/Londres), só produção. (Q27) |
 | Monorepo | **pnpm** workspaces: `packages/core`, `apps/web`, `apps/api`. (Q29) |
-| Testes | Vitest com TDD no `core`; Playwright para E2E; GitHub Actions (lint, typecheck, testes). (Q36) |
+| Testes | Vitest com TDD no `core`; Playwright para E2E; GitHub Actions (lint, typecheck, testes, empacotamento da API). (Q36) |
+| Deploy | Só `main` publica; sem previews por PR (não há banco de preview). (M2) |
 | Erros | Sentry (free) no web e api, sem conteúdo de cartões; sem analytics de rastreamento. (Q45) |
 | Repo | GitHub público, licença MIT, README em português; segredos só em env vars. (Q46) |
 
@@ -187,14 +188,15 @@ Responsável por — e coberto por testes antes do código:
 ## 9. Autenticação e convites (Q32, Q38, Q39)
 
 - **Better Auth** dentro do Hono, persistência no Neon.
-- Login: **link mágico por e-mail** (Resend, `noreply@kioku.hyoou.dev`) e **Google**. Sem senha. (Q41)
+- Login: **só Google** (OAuth). Sem senha e sem link mágico por e-mail no M2. (Q41, revisto no M2)
+- Admin: a conta Google com o e-mail de `ADMIN_EMAIL` (verificado pelo Google) vira admin no primeiro login, sem convite.
 - Cookie de sessão `SameSite=Lax`, mesma origem (`/api`). (Q40)
 - **Convites:**
   - Só **admin** cria (tela em Ajustes).
   - Link `kioku.hyoou.dev/convite/<token>`; só o **hash** do token é salvo.
   - **Não preso a e-mail** — quem recebe cadastra qualquer e-mail.
   - Validade **7 dias**; revogável; estados: pendente / usado / expirado / revogado.
-  - Consumido **somente quando o primeiro login completa** (magic link confirmado ou retorno do OAuth). Falha no meio do caminho mantém o convite válido.
+  - Consumido **somente quando o primeiro login completa** (retorno do OAuth do Google). Falha no meio do caminho mantém o convite válido.
   - Sem convite válido, login só aceita contas existentes.
 - App funciona offline após o primeiro login.
 
@@ -204,10 +206,11 @@ Responsável por — e coberto por testes antes do código:
 - O servidor sabe se a meta foi cumprida verificando se existe `DayMark` do dia (não precisa de FSRS no servidor). Depende de o `DayMark` estar sincronizado; se o aparelho estiver offline, pode haver lembrete "falso positivo" (aceitável).
 
 ## 11. Infraestrutura e deploy (Q37, Q40)
-- **Vercel**: web estático + Hono como function, mesma origem `kioku.hyoou.dev` (`/api/*` via rewrites).
-- **DNS:** `hyoou.dev` está no **Cloudflare** → CNAME `kioku` → `cname.vercel-dns.com`, **proxy desligado** (DNS only). Registros SPF/DKIM do Resend também no Cloudflare.
-- **Neon**: branch de banco por PR (preview deployments).
-- Segredos: env vars da Vercel/GitHub Actions.
+- **Vercel**: web estático + Hono como função Node na região **`lhr1`** (Londres), mesma origem `kioku.hyoou.dev` (`/api/*` via rewrites; o resto cai no SPA). Configuração em `vercel.json`.
+- **Só produção:** deploy apenas a partir de `main` (`ignoreCommand`); **sem previews por PR**.
+- **DNS:** `hyoou.dev` está no **Cloudflare** → CNAME `kioku` → `cname.vercel-dns.com`, **proxy desligado** (DNS only).
+- **Neon**: um único banco de **produção** em Londres (`aws-eu-west-2`, mesma região da função), connection string com `-pooler`; Neon Auth e Data API desligados. Migrações (Drizzle) rodam no build, antes de publicar.
+- Segredos: só em variáveis de ambiente da Vercel (escopo Production, marcadas como Sensitive); nada no git. Lista em `apps/api/.env.example` e no README.
 
 ## 12. Marcos (Q43)
 
@@ -218,6 +221,15 @@ Responsável por — e coberto por testes antes do código:
 | **M2 · Contas e sync** | API Hono, Neon, Better Auth, convites, sincronização, deploy em kioku.hyoou.dev | dois aparelhos convergem após uso offline |
 | **M3 · Hábito** | Meta, sequência e proteções na UI, calendário, conquistas, Web Push + cron | lembrete chega e proteção é consumida corretamente |
 | **M4 · Estatísticas e acabamento** | Estatísticas, Busca, otimização de parâmetros FSRS, polimento do design system A1 (claro + escuro Sumi) | — |
+
+### M2 · Contas e sync — implementado, aguardando deploy (2026-12-02)
+
+**Entregue no código:** API Hono (`apps/api`) com Drizzle/Neon, Better Auth com Google, convites (admin), sincronização push/pull com LWW canônico, sync automático e painel de conta no web, teste de convergência entre dois aparelhos, configuração da Vercel (`vercel.json`, `api/index.mjs`, bundle `apps/api/dist/server.mjs`) e documentação de deploy.
+
+**Falta (manual, pelo usuário):**
+- Configurar Neon, Google OAuth, projeto Vercel com as variáveis e o domínio/CNAME (passos no README, "Deploy").
+- Fazer merge em `main` e esperar o deploy.
+- Verificação em produção (checklist do README): admin entra, convite para segunda conta, terceira conta recusada, iPhone offline e convergência com o computador, `GET /api/health`.
 
 **Pós-MVP:** tema B2 · Mochi com mascote, imagens nos cartões (v1.1), convites por qualquer usuário, tempo real, swipe no mobile, i18n.
 

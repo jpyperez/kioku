@@ -34,6 +34,25 @@ afterEach(() => {
 })
 
 describe('planCsvImport + applyCsvImport', () => {
+  it('linhas acima dos limites do servidor viram erros do plano e não são importadas', async () => {
+    const ctx = createTestCtx()
+    const csv = [
+      'frente;verso;baralho;etiquetas',
+      `${'x'.repeat(100_001)};v;;`,
+      `ok;v;${'d'.repeat(501)};`,
+      `ok2;v;;${Array.from({ length: 51 }, (_, i) => `t${i}`).join(' ')}`,
+      'a\u0000b;v;;',
+      'boa;v;;',
+    ].join('\n')
+    const plan = await planCsvImport(ctx, csv, opts())
+    expect(plan.errors.map((e) => e.line)).toEqual([2, 3, 4, 5])
+    expect(plan.items.map((i) => i.row.front)).toEqual(['boa'])
+    expect(plan.decksToCreate).toEqual(['Geral'])
+    const r = await applyCsvImport(ctx, plan)
+    expect(r.created).toBe(1)
+    expect((await liveNotes(ctx)).map((n) => n.front)).toEqual(['boa'])
+  })
+
   it('importa o CSV do §6.1 da spec criando notas e baralhos', async () => {
     const ctx = createTestCtx()
     const plan = await planCsvImport(ctx, SPEC_CSV, opts())

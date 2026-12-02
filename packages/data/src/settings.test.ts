@@ -42,6 +42,16 @@ describe('saveSettings', () => {
     expect(s.dailyGoal).toEqual({ target: 10, orClearDue: true })
   })
 
+  it('aceita o máximo do int4 em newPerDay e na meta', async () => {
+    const ctx = createTestCtx()
+    const s = await saveSettings(ctx, {
+      newPerDay: 2_147_483_647,
+      dailyGoal: { target: 2_147_483_647, orClearDue: true },
+    })
+    expect(s.newPerDay).toBe(2_147_483_647)
+    expect(s.dailyGoal.target).toBe(2_147_483_647)
+  })
+
   it('aceita reminderAt HH:MM e null', async () => {
     const ctx = createTestCtx()
     expect((await saveSettings(ctx, { reminderAt: '08:30' })).reminderAt).toBe('08:30')
@@ -61,6 +71,9 @@ describe('saveSettings', () => {
     ['fuso inválido', { timezone: 'Marte/Olympus' }],
     ['lembrete inválido', { reminderAt: '25:00' }],
     ['lembrete mal formado', { reminderAt: '8:30' }],
+    ['newPerDay acima de int4', { newPerDay: 2_147_483_648 }],
+    ['meta acima de int4', { dailyGoal: { target: 2_147_483_648, orClearDue: true } }],
+    ['newPerDay infinito', { newPerDay: Number.POSITIVE_INFINITY }],
   ]
   it.each(invalid)('rejeita %s sem gravar', async (_n, patch) => {
     const ctx = createTestCtx()

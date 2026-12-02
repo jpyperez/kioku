@@ -1,14 +1,18 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
+import { SessionContext } from './auth/session'
 import { createAppRouter } from './router'
 import { t } from './strings/pt-BR'
+import { signedInSession } from './test-render'
 import { ThemeProvider } from './theme/theme-provider'
 
 async function renderAt(path: string) {
   const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }))
   render(
     <ThemeProvider>
-      <RouterProvider router={router} />
+      <SessionContext.Provider value={signedInSession}>
+        <RouterProvider router={router} />
+      </SessionContext.Provider>
     </ThemeProvider>,
   )
   await screen.findByRole('heading', { level: 1 })

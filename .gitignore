@@ -5,3 +5,6 @@ coverage/
 .env*
 test-results/
 playwright-report/
+.dev-db
+!.env.example
+.vercel

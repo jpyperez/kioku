@@ -1,5 +1,8 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { LoginPage } from '../auth/login-page'
+import { useSession } from '../auth/session'
 import { t } from '../strings/pt-BR'
+import { Button } from '../ui/button'
 
 const items = [
   { to: '/', label: t.nav.today, exact: true },
@@ -8,7 +11,42 @@ const items = [
   { to: '/ajustes', label: t.nav.settings, exact: false },
 ] as const
 
+/** Rotas que abrem sem login (o convite). */
+const publicPrefixes = ['/convite/']
+
+export function isPublicPath(pathname: string): boolean {
+  return publicPrefixes.some((p) => pathname.startsWith(p))
+}
+
 export function AppShell() {
+  const { status, failed, retry } = useSession()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  if (isPublicPath(pathname)) return <Outlet />
+  if (failed) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-surface px-6 text-center font-ui text-ink">
+        <div className="flex flex-col items-center gap-4">
+          <p role="alert">{t.auth.loadError}</p>
+          <Button onClick={retry}>{t.auth.retry}</Button>
+        </div>
+      </div>
+    )
+  }
+  if (status === 'loading') {
+    return (
+      <div
+        role="status"
+        className="grid min-h-dvh place-items-center bg-surface font-ui text-ink-muted"
+      >
+        {t.auth.loading}
+      </div>
+    )
+  }
+  if (status === 'signed-out') return <LoginPage />
+  return <AppLayout />
+}
+
+function AppLayout() {
   // Durante a revisão a navegação some: a tela inteira é do cartão.
   const studying = useRouterState({ select: (s) => s.location.pathname.startsWith('/revisao') })
   return (

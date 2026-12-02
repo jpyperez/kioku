@@ -45,6 +45,34 @@ describe('SettingsPage', () => {
     expect((await getSettings(ctx)).dayRolloverHour).toBe(before)
   })
 
+  it('meta e novos por dia têm min/max e recusam valores acima do int4 com o erro na tela', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/ajustes')
+    const before = await getSettings(ctx)
+    const goal = await screen.findByLabelText(t.settings.study.goal)
+    const perDay = screen.getByLabelText(t.settings.study.newPerDay)
+    expect(goal).toHaveAttribute('min', '1')
+    expect(goal).toHaveAttribute('max', '2147483647')
+    expect(perDay).toHaveAttribute('min', '0')
+    expect(perDay).toHaveAttribute('max', '2147483647')
+
+    await user.clear(perDay)
+    await user.type(perDay, '3000000000')
+    await user.tab()
+    expect(await screen.findByRole('alert')).toHaveTextContent('novos por dia')
+    expect((await getSettings(ctx)).newPerDay).toBe(before.newPerDay)
+
+    await user.clear(goal)
+    await user.type(goal, '2147483648')
+    await user.tab()
+    await waitFor(() =>
+      expect(screen.getAllByRole('alert').map((a) => a.textContent)).toContainEqual(
+        expect.stringContaining('meta diária'),
+      ),
+    )
+    expect((await getSettings(ctx)).dailyGoal.target).toBe(before.dailyGoal.target)
+  })
+
   it('meta do dia e "ou zerar os vencidos"', async () => {
     const user = userEvent.setup()
     const { ctx } = renderApp('/ajustes')

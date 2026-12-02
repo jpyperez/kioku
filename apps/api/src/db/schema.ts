@@ -1,0 +1,121 @@
+import type { DailyGoal, NoteType, Rating } from '@kioku/core'
+import {
+  bigint,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgSequence,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core'
+
+// Sem chaves estrangeiras (spec §5.8). `seq` vem de uma sequência única.
+export const syncSeq = pgSequence('sync_seq')
+
+const ms = (name: string) => bigint(name, { mode: 'number' })
+
+export const decks = pgTable(
+  'decks',
+  {
+    userId: text('user_id').notNull(),
+    id: text('id').notNull(),
+    seq: ms('seq').notNull(),
+    name: text('name').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+    deletedAt: ms('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('decks_user_seq_idx').on(t.userId, t.seq),
+  ],
+)
+
+export const notes = pgTable(
+  'notes',
+  {
+    userId: text('user_id').notNull(),
+    id: text('id').notNull(),
+    seq: ms('seq').notNull(),
+    deckId: text('deck_id').notNull(),
+    type: text('type').$type<NoteType>().notNull(),
+    front: text('front').notNull(),
+    back: text('back').notNull(),
+    tags: text('tags').array().notNull(),
+    createdAt: ms('created_at').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+    deletedAt: ms('deleted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('notes_user_seq_idx').on(t.userId, t.seq),
+  ],
+)
+
+export const reviewLogs = pgTable(
+  'review_logs',
+  {
+    userId: text('user_id').notNull(),
+    id: text('id').notNull(),
+    seq: ms('seq').notNull(),
+    cardId: text('card_id').notNull(),
+    rating: smallint('rating').$type<Rating>().notNull(),
+    reviewedAt: ms('reviewed_at').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    studyDay: text('study_day').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('review_logs_user_seq_idx').on(t.userId, t.seq),
+  ],
+)
+
+export const dayMarks = pgTable(
+  'day_marks',
+  {
+    userId: text('user_id').notNull(),
+    id: text('id').notNull(),
+    seq: ms('seq').notNull(),
+    studyDay: text('study_day').notNull(),
+    goalMetAt: ms('goal_met_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('day_marks_user_seq_idx').on(t.userId, t.seq),
+  ],
+)
+
+export const settings = pgTable(
+  'settings',
+  {
+    userId: text('user_id').primaryKey(),
+    seq: ms('seq').notNull(),
+    timezone: text('timezone').notNull(),
+    dayRolloverHour: integer('day_rollover_hour').notNull(),
+    dailyGoal: jsonb('daily_goal').$type<DailyGoal>().notNull(),
+    targetRetention: doublePrecision('target_retention').notNull(),
+    newPerDay: integer('new_per_day').notNull(),
+    fsrsParams: jsonb('fsrs_params').$type<number[] | null>(),
+    reminderAt: text('reminder_at'),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (t) => [index('settings_user_seq_idx').on(t.userId, t.seq)],
+)
+
+// Convites (spec §9): só o sha256 do token é guardado; `usedBy` aponta para `user.id`.
+export const invites = pgTable('invites', {
+  id: text('id').primaryKey(),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  usedBy: text('used_by'),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+})
+
+// Tabelas do Better Auth (geradas pela CLI) entram no mesmo esquema do Drizzle e do drizzle-kit.
+export * from './auth-schema'

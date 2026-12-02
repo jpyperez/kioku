@@ -1,4 +1,12 @@
-import { clozeIndices, type Note, type NoteType, newId, normalizeTags } from '@kioku/core'
+import {
+  clozeIndices,
+  isWellFormedText,
+  LIMITS,
+  type Note,
+  type NoteType,
+  newId,
+  normalizeTags,
+} from '@kioku/core'
 import { noteWriteTables, reconcileNoteCards } from './cards'
 import { type Ctx, LOCAL_USER_ID } from './ctx'
 import { DataError } from './errors'
@@ -18,9 +26,29 @@ async function assertLiveDeck(ctx: Ctx, deckId: string): Promise<void> {
   }
 }
 
-function validate(note: Pick<Note, 'type' | 'front'>): void {
+function invalidNote(message: string): never {
+  throw new DataError('invalid_note', message)
+}
+
+function validate(note: Pick<Note, 'type' | 'front' | 'back' | 'tags'>): void {
   if (note.front.trim() === '') {
     throw new DataError('invalid_note', 'A frente da nota não pode ficar vazia.')
+  }
+  // Limites do servidor: uma nota fora deles seria recusada e travaria o sync.
+  if (note.front.length > LIMITS.noteText) {
+    invalidNote(`A frente da nota passa do limite de ${LIMITS.noteText} caracteres.`)
+  }
+  if (note.back.length > LIMITS.noteText) {
+    invalidNote(`O verso da nota passa do limite de ${LIMITS.noteText} caracteres.`)
+  }
+  if (note.tags.length > LIMITS.maxTags) {
+    invalidNote(`Uma nota pode ter no máximo ${LIMITS.maxTags} etiquetas.`)
+  }
+  if (note.tags.some((t) => t.length > LIMITS.tagLength)) {
+    invalidNote(`Cada etiqueta pode ter no máximo ${LIMITS.tagLength} caracteres.`)
+  }
+  if (![note.front, note.back, ...note.tags].every(isWellFormedText)) {
+    invalidNote('A nota tem caracteres inválidos.')
   }
   if (note.type === 'lacuna' && clozeIndices(note.front).length === 0) {
     throw new DataError(

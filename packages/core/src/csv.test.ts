@@ -227,3 +227,30 @@ test('columns informa quais colunas opcionais existem no cabeçalho', () => {
   expect(parseCsv('frente\na').columns).toEqual([])
   expect(parseCsv('verso\na').columns).toEqual([])
 })
+
+describe('limites do servidor', () => {
+  it('linha com frente, verso, baralho ou etiquetas acima do limite vira erro e não é importada', () => {
+    const big = 'x'.repeat(100_001)
+    const manyTags = Array.from({ length: 51 }, (_, i) => `t${i}`).join(' ')
+    const r = parseCsv(
+      [
+        'frente;verso;baralho;etiquetas',
+        `${big};v;;`,
+        `f2;${big};;`,
+        `f3;v;${'d'.repeat(501)};`,
+        `f4;v;;${manyTags}`,
+        `f5;v;;${'t'.repeat(201)}`,
+        'ok;v;;a b',
+      ].join('\n'),
+    )
+    expect(r.rows.map((x) => x.front)).toEqual(['ok'])
+    expect(r.errors.map((e) => e.line)).toEqual([2, 3, 4, 5, 6])
+    for (const e of r.errors) expect(e.message).not.toBe('')
+  })
+
+  it('texto com NUL ou surrogate solto vira erro', () => {
+    const r = parseCsv(`frente;verso\na\u0000b;v\nok;\uD800\nbom;v`)
+    expect(r.rows.map((x) => x.front)).toEqual(['bom'])
+    expect(r.errors.map((e) => e.line)).toEqual([2, 3])
+  })
+})

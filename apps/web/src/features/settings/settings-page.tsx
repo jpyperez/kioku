@@ -1,3 +1,4 @@
+import { LIMITS } from '@kioku/core'
 import { exportCsv, getSettings, saveSettings } from '@kioku/data'
 import { useId, useState } from 'react'
 import { ctx, useLiveData } from '../../data/app-data'
@@ -6,8 +7,10 @@ import { t } from '../../strings/pt-BR'
 import { type ThemeMode, useTheme } from '../../theme/theme-provider'
 import { Button } from '../../ui/button'
 import { downloadText } from '../../ui/download'
+import { AccountSection } from './account-section'
 import { BackupSection } from './backup-section'
 import { CsvImportDialog } from './csv-import-dialog'
+import { InvitesSection } from './invites-section'
 
 const inputClass =
   'min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus'
@@ -91,6 +94,10 @@ export function SettingsPage() {
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 p-4">
       <h1 className="font-content text-2xl font-semibold">{t.settings.title}</h1>
 
+      <AccountSection />
+
+      <InvitesSection />
+
       <section className="flex flex-col gap-4" aria-labelledby="sec-study">
         <h2 id="sec-study" className="font-content text-xl">
           {t.settings.study.heading}
@@ -101,6 +108,7 @@ export function SettingsPage() {
               label={t.settings.study.goal}
               value={settings.dailyGoal.target}
               min={1}
+              max={LIMITS.int4Max}
               commit={async (n) => {
                 await saveSettings(ctx, {
                   dailyGoal: { target: n, orClearDue: settings.dailyGoal.orClearDue },
@@ -124,6 +132,7 @@ export function SettingsPage() {
               label={t.settings.study.newPerDay}
               value={settings.newPerDay}
               min={0}
+              max={LIMITS.int4Max}
               commit={async (n) => void (await saveSettings(ctx, { newPerDay: n }))}
             />
             <NumberField

@@ -1,4 +1,11 @@
-import { assertRolloverHour, DEFAULT_SETTINGS, type Settings } from '@kioku/core'
+import {
+  assertRolloverHour,
+  DEFAULT_SETTINGS,
+  isInt4NonNegative,
+  isWellFormedText,
+  LIMITS,
+  type Settings,
+} from '@kioku/core'
 import { type Ctx, LOCAL_USER_ID } from './ctx'
 import { DataError } from './errors'
 
@@ -28,13 +35,19 @@ export function validateSettings(s: Settings): void {
   if (!(s.targetRetention >= 0.7 && s.targetRetention <= 0.99)) {
     invalid('A retenção desejada deve estar entre 0,7 e 0,99.')
   }
-  if (!Number.isInteger(s.newPerDay) || s.newPerDay < 0) {
-    invalid('O limite de cartões novos por dia deve ser um inteiro maior ou igual a 0.')
+  // Teto do int4: o servidor recusaria um valor maior e o sync deste aparelho travaria.
+  if (!isInt4NonNegative(s.newPerDay)) {
+    invalid(`O limite de cartões novos por dia deve ser um inteiro entre 0 e ${LIMITS.int4Max}.`)
   }
-  if (!Number.isInteger(s.dailyGoal.target) || s.dailyGoal.target < 1) {
-    invalid('A meta diária deve ser um inteiro maior ou igual a 1.')
+  if (!isInt4NonNegative(s.dailyGoal.target) || s.dailyGoal.target < 1) {
+    invalid(`A meta diária deve ser um inteiro entre 1 e ${LIMITS.int4Max}.`)
   }
-  if (typeof s.timezone !== 'string' || !validTimezone(s.timezone)) {
+  if (
+    typeof s.timezone !== 'string' ||
+    s.timezone.length > LIMITS.timezone ||
+    !isWellFormedText(s.timezone) ||
+    !validTimezone(s.timezone)
+  ) {
     invalid('Fuso horário inválido.')
   }
   if (s.reminderAt !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.reminderAt)) {

@@ -1,7 +1,9 @@
 import { getTodaySummary } from '@kioku/data'
 import { Link } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
+import { useSyncTrigger } from '../../sync/sync-provider'
 import { SessionCelebration } from '../../theme/slots'
 import { buttonClass } from '../../ui/button'
 import { formatDuration } from '../../ui/format'
@@ -14,6 +16,10 @@ export function SessionEnd({
   deckName: string
 }) {
   const today = useLiveData(getTodaySummary)
+  const trigger = useSyncTrigger()
+  // Fim da sessão: manda as revisões para o servidor sem esperar o intervalo.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dispara uma vez, ao mostrar o fim
+  useEffect(() => trigger(), [])
   // Só a meta do dia (do resumo de hoje ou desta sessão) decide: nada aqui depende da nota dada.
   const goalMet = summary.goalMetNow || today?.goalMet === true
   return (

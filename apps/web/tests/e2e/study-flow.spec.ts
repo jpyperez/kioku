@@ -4,6 +4,28 @@ test('cria baralho e nota, estuda, vê o fim da sessão e reabre offline', async
   page,
   context,
 }) => {
+  // O app exige entrada: simula uma sessão já confirmada (sessão lembrada + /api/me), sem Google.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'kioku:session',
+      JSON.stringify({ accountId: 'e2e', name: 'E2E', email: 'e2e@example.com', role: 'user' }),
+    )
+  })
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: { accountId: 'e2e', role: 'user', name: 'E2E', email: 'e2e@example.com' },
+    }),
+  )
+  await page.route('**/api/sync', (route) =>
+    route.fulfill({
+      json: {
+        accountId: 'e2e',
+        changes: { decks: [], notes: [], reviewLogs: [], dayMarks: [], settings: null },
+        nextCursor: 0,
+        hasMore: false,
+      },
+    }),
+  )
   await page.goto('/')
   const nav = page.getByRole('navigation')
 

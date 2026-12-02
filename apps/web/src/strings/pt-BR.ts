@@ -1,4 +1,36 @@
 export const t = {
+  auth: {
+    title: 'Kioku',
+    loading: 'Abrindo o Kioku…',
+    loadError: 'Não foi possível abrir os dados deste aparelho.',
+    retry: 'Tentar de novo',
+    tagline: 'Estude com repetição espaçada, onde estiver.',
+    signInGoogle: 'Entrar com Google',
+    signInError: 'Não foi possível entrar. Tente de novo.',
+    sessionExpired: 'Sua sessão expirou. Entre de novo; seus dados neste aparelho continuam aqui.',
+    needsInternet: 'O primeiro acesso precisa de internet. Conecte-se para entrar.',
+    switch: {
+      title: 'Entrar com outra conta apaga os dados deste aparelho',
+      body: 'Este aparelho guarda dados de outra conta. Para entrar com esta, eles serão apagados daqui. Isso não pode ser desfeito.',
+      confirm: 'Apagar e entrar',
+      error: 'Não foi possível apagar os dados. Tente de novo.',
+      unsynced: (n: number) =>
+        n === 1
+          ? '1 alteração deste aparelho ainda não foi sincronizada e será perdida. Exporte um backup antes, se quiser guardá-la.'
+          : `${n} alterações deste aparelho ainda não foram sincronizadas e serão perdidas. Exporte um backup antes, se quiser guardá-las.`,
+      exportBackup: 'Exportar backup',
+      exportError: 'Não foi possível exportar o backup. Tente de novo.',
+      cancel: 'Cancelar',
+    },
+  },
+  invite: {
+    accepting: 'Validando o convite…',
+    invalid: 'Convite inválido, expirado ou já usado',
+    back: 'Voltar ao início',
+    networkError: 'Não foi possível validar o convite. Verifique a conexão.',
+    retry: 'Tentar de novo',
+    signInError: 'Não foi possível entrar com o Google. Tente de novo.',
+  },
   nav: {
     label: 'Navegação principal',
     today: 'Hoje',
@@ -112,6 +144,56 @@ export const t = {
       backupHeading: 'Backup JSON',
       exportBackup: 'Exportar backup',
       importBackup: 'Importar backup',
+    },
+    account: {
+      heading: 'Conta e sincronização',
+      signOut: 'Sair',
+      neverSynced: 'Ainda não sincronizado',
+      lastSync: (when: string) => `Última sincronização: ${when}`,
+      pending: (n: number) =>
+        n === 0
+          ? 'Nada pendente'
+          : `${n} ${n === 1 ? 'alteração pendente' : 'alterações pendentes'}`,
+      rejected: (n: number) =>
+        n === 1
+          ? '1 alteração não pôde ser sincronizada'
+          : `${n} alterações não puderam ser sincronizadas`,
+      syncNow: 'Sincronizar agora',
+      syncing: 'Sincronizando…',
+      offline: 'Sem conexão. Tentaremos de novo quando voltar.',
+      error: 'Não foi possível sincronizar agora. Tente de novo mais tarde.',
+      unauthorized:
+        'Sua sessão expirou. Entre de novo para voltar a sincronizar; seus dados neste aparelho continuam aqui.',
+      signInAgain: 'Entrar de novo',
+      mismatch: 'Este aparelho guarda dados de outra conta, por isso não sincroniza.',
+    },
+    invites: {
+      heading: 'Convites',
+      create: 'Criar convite',
+      creating: 'Criando…',
+      linkLabel: 'Link do convite',
+      linkNotice: 'Copie agora: este link não será mostrado de novo.',
+      copy: 'Copiar',
+      copied: 'Link copiado.',
+      copyFailed: 'Não foi possível copiar. Selecione o link e copie à mão.',
+      empty: 'Nenhum convite criado.',
+      loading: 'Carregando convites…',
+      status: {
+        pendente: 'Pendente',
+        usado: 'Usado',
+        expirado: 'Expirado',
+        revogado: 'Revogado',
+      },
+      created: (when: string) => `Criado em ${when}`,
+      expires: (when: string) => `Expira em ${when}`,
+      usedBy: (email: string) => `Usado por ${email}`,
+      revoke: 'Revogar',
+      revokeLabel: (when: string) => `Revogar convite criado em ${when}`,
+      loadError: 'Não foi possível carregar os convites.',
+      actionError: 'Não foi possível concluir. Tente de novo.',
+      offline: 'Sem conexão. Tente de novo quando voltar.',
+      forbidden: 'Só administradores gerenciam convites.',
+      unauthorized: 'Sua sessão expirou. Entre de novo.',
     },
     appearance: {
       heading: 'Aparência',

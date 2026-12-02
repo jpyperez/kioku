@@ -3,6 +3,7 @@ import {
   countReviews,
   type DayMark,
   isGoalMet,
+  LIMITS,
   newId,
   type Rating,
   type ReviewLog,
@@ -49,7 +50,8 @@ export async function reviewCard(
       cardId,
       rating,
       reviewedAt: now,
-      durationMs,
+      // Teto do int4 do servidor (um cartão aberto por ~25 dias): limita em vez de perder a nota.
+      durationMs: Math.min(durationMs, LIMITS.int4Max),
       studyDay,
     }
     await db.reviewLogs.add(log)

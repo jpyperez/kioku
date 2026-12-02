@@ -1,0 +1,30 @@
+// Montagem de PRODUÇÃO da API (Vercel, runtime Node): Neon + Better Auth reais, variáveis validadas.
+// É empacotado por `pnpm --filter @kioku/api build` em dist/server.mjs, que api/index.mjs reexporta.
+// Nunca importar ./dev: ele tem autenticação falsa.
+import { createApp } from './app'
+import { authPortFor, createAuth } from './auth/auth'
+import { createDb } from './db/client'
+import { loadEnv } from './env'
+
+const env = loadEnv(process.env)
+const db = createDb(env.DATABASE_URL)
+const auth = createAuth({
+  db,
+  env: {
+    secret: env.BETTER_AUTH_SECRET,
+    baseUrl: env.BETTER_AUTH_URL,
+    googleClientId: env.GOOGLE_CLIENT_ID,
+    googleClientSecret: env.GOOGLE_CLIENT_SECRET,
+    adminEmail: env.ADMIN_EMAIL,
+  },
+})
+
+const app = createApp({
+  db,
+  auth: authPortFor(auth),
+  authHandler: (req) => auth.handler(req),
+  env: { adminEmail: env.ADMIN_EMAIL, baseUrl: env.BETTER_AUTH_URL },
+})
+
+// Formato da Vercel para Hono: o app como export default (objeto com `fetch`, assinatura Web).
+export default app
