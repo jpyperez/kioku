@@ -55,8 +55,13 @@ test('cria baralho e nota, estuda, vê o fim da sessão e reabre offline', async
   await page.getByRole('button', { name: /^Bom,/ }).click()
   await expect(page.getByText('Sessão concluída')).toBeVisible()
 
-  // Volta a Hoje: nada vencido
-  await page.getByRole('link', { name: 'Voltar para Hoje' }).click()
+  // A primeira revisão fecha a meta do dia: celebra a sequência antes de voltar
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '1 dia seguido' })).toBeAttached()
+
+  // Volta a Hoje: sequência acesa e nada vencido
+  await page.getByRole('link', { name: 'Continuar' }).click()
+  await expect(page.getByLabel('1 dia seguido')).toBeVisible()
   await expect(page.getByText(/^0 para revisar/)).toBeVisible()
 
   // Offline: o service worker serve a casca e o IndexedDB guarda os dados
