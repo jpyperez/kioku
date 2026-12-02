@@ -51,6 +51,14 @@ describe('ReviewPage', () => {
     expect(screen.getByText('2 / 2')).toBeInTheDocument()
   })
 
+  it('Errei faz o cartão voltar mais tarde na sessão (o total cresce)', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: t.review.show }))
+    await user.click(await screen.findByRole('button', { name: /^Errei,/ }))
+    expect(await screen.findByText('frente 1')).toBeInTheDocument()
+    expect(screen.getByText('2 / 3')).toBeInTheDocument()
+  })
+
   it('Espaço revela e 3 dá Bom; 1 antes de revelar não faz nada', async () => {
     const { user, ctx } = await setup()
     await screen.findByText('frente 0')

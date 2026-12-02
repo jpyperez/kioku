@@ -122,7 +122,11 @@ export async function rebuildCardState(ctx: Ctx): Promise<{ cards: number }> {
     }
     for (const r of rows) {
       const prev = old.get(r.id)
-      if (prev && !r.isNew && !prev.isNew && lastReview(prev) === lastReview(r)) r.due = prev.due
+      // Mesmo histórico = mesma última revisão e mesmo número de revisões: uma revisão mais antiga
+      // vinda de outro aparelho não muda a última, mas muda `reps`.
+      const sameHistory =
+        prev && lastReview(prev) === lastReview(r) && prev.memory.reps === r.memory.reps
+      if (prev && sameHistory && !r.isNew && !prev.isNew) r.due = prev.due
     }
     await db.cardState.clear()
     await db.cardState.bulkAdd(rows)

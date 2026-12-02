@@ -55,7 +55,7 @@ describe('useReviewSession', () => {
     for (const r of [1, 2, 3, 4] as const) expect(s.intervals[r].label).not.toBe('')
 
     ctx.advance(1000)
-    await act(async () => result.current.rate(3))
+    await act(async () => result.current.rate(4))
     expect(await ctx.db.reviewLogs.count()).toBe(1)
     await waitFor(() => expect(result.current.state.status).toBe('asking'))
     s = result.current.state
@@ -92,7 +92,7 @@ describe('useReviewSession', () => {
     await deleteNote(ctx, notes[1]?.id as string)
     await act(async () => result.current.reveal())
     await waitFor(() => expect(result.current.state.status).toBe('answered'))
-    await act(async () => result.current.rate(3))
+    await act(async () => result.current.rate(4))
     await waitFor(() => expect(result.current.state.status).toBe('done'))
     const done = result.current.state
     if (done.status !== 'done') throw new Error('esperava done')
@@ -121,11 +121,92 @@ describe('useReviewSession', () => {
     await waitFor(() => expect(result.current.state.status).toBe('asking'))
     await act(async () => result.current.reveal())
     await waitFor(() => expect(result.current.state.status).toBe('answered'))
-    await act(async () => result.current.rate(3))
+    await act(async () => result.current.rate(4))
     await waitFor(() => expect(result.current.state.status).toBe('done'))
     const done = result.current.state
     if (done.status !== 'done') throw new Error('esperava done')
     expect(done.summary.goalMetNow).toBe(true)
+  })
+
+  it('cartão que fica em aprendizado volta na mesma sessão, depois dos que faltam', async () => {
+    const { ctx } = await seed(2)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    const answer = async (rating: 1 | 2 | 3 | 4) => {
+      await act(async () => result.current.reveal())
+      await waitFor(() => expect(result.current.state.status).toBe('answered'))
+      await act(async () => result.current.rate(rating))
+    }
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f0' } }))
+    await answer(1) // Errei: volta em ~1 min
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        status: 'asking',
+        index: 1,
+        total: 3,
+        card: { front: 'f1' },
+      }),
+    )
+    await answer(4) // Fácil: sai do aprendizado
+    // Só resta o f0, que ainda não venceu: aparece mesmo assim, em vez de encerrar a sessão.
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        status: 'asking',
+        index: 2,
+        total: 3,
+        card: { front: 'f0' },
+      }),
+    )
+    await answer(4)
+    await waitFor(() => expect(result.current.state.status).toBe('done'))
+    const done = result.current.state
+    if (done.status !== 'done') throw new Error('esperava done')
+    expect(done.summary.reviewed).toBe(3)
+  })
+
+  it('cartão em aprendizado que já venceu passa à frente dos que faltam', async () => {
+    const { ctx } = await seed(3)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    const answer = async (rating: 1 | 2 | 3 | 4) => {
+      await act(async () => result.current.reveal())
+      await waitFor(() => expect(result.current.state.status).toBe('answered'))
+      await act(async () => result.current.rate(rating))
+    }
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f0' } }))
+    await answer(1)
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f1' } }))
+    ctx.advance(2 * 60_000)
+    await answer(4)
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f0' } }))
+    await answer(4)
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f2' } }))
+  })
+
+  it('não repete em seguida o cartão que acabou de sair quando há outro em aprendizado', async () => {
+    const { ctx } = await seed(2)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    const answer = async (rating: 1 | 2 | 3 | 4) => {
+      await act(async () => result.current.reveal())
+      await waitFor(() => expect(result.current.state.status).toBe('answered'))
+      await act(async () => result.current.rate(rating))
+    }
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f0' } }))
+    await answer(2) // Difícil: volta em 2 min
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f1' } }))
+    await answer(1) // Errei: volta em 1 min, antes do f0, mas acabou de sair da tela
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f0' } }))
+    await answer(4)
+    // Só resta o f1, que agora pode voltar.
+    await waitFor(() => expect(result.current.state).toMatchObject({ card: { front: 'f1' } }))
+  })
+
+  it('Bom num cartão novo não volta na sessão', async () => {
+    const { ctx } = await seed(1)
+    const { result } = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    await waitFor(() => expect(result.current.state.status).toBe('asking'))
+    await act(async () => result.current.reveal())
+    await waitFor(() => expect(result.current.state.status).toBe('answered'))
+    await act(async () => result.current.rate(3))
+    await waitFor(() => expect(result.current.state.status).toBe('done'))
   })
 
   it('deckId filtra a fila', async () => {

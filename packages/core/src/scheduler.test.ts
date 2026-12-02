@@ -52,9 +52,23 @@ test('isDue: cartão novo nunca vence; estudado vence quando due <= agora', () =
   expect(isDue(mem, mem.due.getTime())).toBe(true)
 })
 
+test('cartão novo: só Errei e Difícil ficam em aprendizado (1 e 2 min); Bom e Fácil já vão para dias', () => {
+  const p = previewIntervals(s, newCardMemory(t0), t0)
+  expect(p[1]).toBe(60_000)
+  expect(p[2]).toBe(2 * 60_000)
+  expect(p[3]).toBeGreaterThanOrEqual(DAY)
+  expect(p[4]).toBeGreaterThan(p[3])
+  for (const r of [1, 2] as const) {
+    expect(cardStage(rebuildCardMemory(s, t0, [log('x', r, t0)]))).toBe('learning')
+  }
+  for (const r of [3, 4] as const) {
+    expect(cardStage(rebuildCardMemory(s, t0, [log('x', r, t0)]))).toBe('learned')
+  }
+})
+
 test('cardStage: novo, aprendendo (inclui reaprendizado) e aprendido', () => {
   expect(cardStage(newCardMemory(t0))).toBe('new')
-  expect(cardStage(rebuildCardMemory(s, t0, logs.slice(0, 1)))).toBe('learning')
+  expect(cardStage(rebuildCardMemory(s, t0, [log('x', 1, t0)]))).toBe('learning')
   expect(cardStage(rebuildCardMemory(s, t0, logs.slice(0, 3)))).toBe('learned')
   // errar um cartão já aprendido manda de volta para o reaprendizado
   expect(cardStage(rebuildCardMemory(s, t0, logs))).toBe('learning')

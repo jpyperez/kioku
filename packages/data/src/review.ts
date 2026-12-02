@@ -1,5 +1,6 @@
 import {
   applyReview,
+  type CardMemory,
   countReviews,
   type DayMark,
   isGoalMet,
@@ -20,14 +21,15 @@ const RATINGS: readonly number[] = [1, 2, 3, 4]
  * Registra uma revisão: grava o `ReviewLog`, avança a memória do cartão e, se a meta do dia
  * foi atingida agora e o dia ainda não tem `DayMark`, grava um. Tudo numa transação.
  * A nota dada só alimenta o agendador: a meta conta revisões e "zerou os vencidos", nunca notas.
- * `dayMark` só vem preenchido quando esta chamada gravou um.
+ * `dayMark` só vem preenchido quando esta chamada gravou um. `memory` é o estado novo do cartão
+ * (a sessão usa para saber se ele segue em aprendizado e quando volta).
  */
 export async function reviewCard(
   ctx: Ctx,
   cardId: string,
   rating: Rating,
   durationMs: number,
-): Promise<{ log: ReviewLog; dayMark: DayMark | null }> {
+): Promise<{ log: ReviewLog; dayMark: DayMark | null; memory: CardMemory }> {
   if (!Number.isInteger(durationMs) || durationMs < 0) {
     throw new RangeError('A duração da revisão deve ser um inteiro maior ou igual a 0.')
   }
@@ -60,7 +62,7 @@ export async function reviewCard(
     await db.cardState.put({ ...row, memory, due: memory.due.getTime(), isNew: false })
 
     if ((await db.dayMarks.where('studyDay').equals(studyDay).count()) > 0) {
-      return { log, dayMark: null }
+      return { log, dayMark: null, memory }
     }
     const todays = await db.reviewLogs.where('studyDay').equals(studyDay).toArray()
     const reviewCount = countReviews(todays, studyDay)
@@ -71,10 +73,10 @@ export async function reviewCard(
       .filter((r) => r.active && !r.isNew)
       .count()
     if (!isGoalMet({ reviewCount, dueCleared: stillDue === 0 }, settings.dailyGoal)) {
-      return { log, dayMark: null }
+      return { log, dayMark: null, memory }
     }
     const dayMark: DayMark = { id: newId(), userId: LOCAL_USER_ID, studyDay, goalMetAt: now }
     await db.dayMarks.add(dayMark)
-    return { log, dayMark }
+    return { log, dayMark, memory }
   })
 }

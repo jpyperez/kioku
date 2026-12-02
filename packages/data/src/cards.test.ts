@@ -169,6 +169,29 @@ describe('rebuildCardState preserva as datas de cartões com o mesmo histórico'
     expect(after?.due).not.toBe(before?.due)
   })
 
+  it('revisão mais antiga vinda de outro aparelho refaz a due, mesmo com a última revisão igual', async () => {
+    const { ctx, add } = await setup()
+    const n = await add('a')
+    const cardId = `${n.id}:0`
+    const t0 = ctx.now()
+    ctx.advance(2 * 3_600_000)
+    await reviewCard(ctx, cardId, 1, 1000) // aqui: Errei num cartão novo → 1 min
+    // Do outro aparelho chega um Bom feito antes: com ele, o Errei vira lapso (reaprendizado, 10 min).
+    await ctx.db.reviewLogs.add({
+      id: '00000000-remote',
+      userId: 'local',
+      cardId,
+      rating: 3,
+      reviewedAt: t0 + 3_600_000,
+      durationMs: 1000,
+      studyDay: '2099-01-01',
+    })
+    await rebuildCardState(ctx)
+    const after = await ctx.db.cardState.get(cardId)
+    expect(after?.memory.lapses).toBe(1)
+    expect(after?.due).toBe(after?.memory.due.getTime())
+  })
+
   it('cartão sem linha antiga usa a due reconstruída', async () => {
     const { ctx, add } = await reviewed()
     const n2 = await add('novo')

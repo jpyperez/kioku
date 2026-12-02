@@ -83,11 +83,9 @@ describe('getDeckCounts', () => {
     const n1 = await add(a.id)
     const n2 = await add(a.id)
     await add(a.id)
-    // n1: Bom duas vezes, com intervalo, chega à revisão espaçada; n2: só um Bom, segue aprendendo
+    // n1: Bom já sai do passo de aprendizado e vai para a revisão espaçada; n2: Errei, segue aprendendo
     await reviewCard(ctx, `${n1.id}:0`, 3, 1000)
-    await reviewCard(ctx, `${n2.id}:0`, 3, 1000)
-    ctx.advance(11 * 60 * 1000)
-    await reviewCard(ctx, `${n1.id}:0`, 3, 1000)
+    await reviewCard(ctx, `${n2.id}:0`, 1, 1000)
     const [row] = await getDeckCounts(ctx)
     expect(row).toMatchObject({ total: 3, newCards: 1, learning: 1, learned: 1 })
   })

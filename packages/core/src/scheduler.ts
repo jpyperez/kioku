@@ -20,6 +20,9 @@ export function createScheduler(opts: {
     generatorParameters({
       request_retention: opts.targetRetention,
       enable_fuzz: true,
+      // Um passo só: num cartão novo, Errei volta em 1 min e Difícil em 2 min (1,5 × o passo);
+      // Bom e Fácil saem do aprendizado e o FSRS agenda em dias. Reaprendizado segue no padrão (10 min).
+      learning_steps: ['1m'],
       ...(opts.params ? { w: opts.params } : {}),
     }),
   )
