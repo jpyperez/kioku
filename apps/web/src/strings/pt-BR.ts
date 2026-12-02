@@ -207,7 +207,7 @@ export const t = {
       paste: 'Ou cole o texto',
       pastePlaceholder: 'frente,verso\npergunta,resposta',
       pasteHint:
-        'A primeira linha é o cabeçalho: precisa ter "frente" (e, se quiser, verso, tipo, baralho, etiquetas). Separe por vírgula, ponto e vírgula ou tab.',
+        'Uma nota por linha: frente, verso. Separe por vírgula, ponto e vírgula ou tab. Para tipo, baralho ou etiquetas, comece com um cabeçalho (frente,verso,tipo,baralho,etiquetas).',
       defaultDeck: 'Baralho padrão',
       defaultDeckValue: 'Geral',
       duplicates: 'Se a nota já existir',

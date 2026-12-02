@@ -105,21 +105,13 @@ export function parseCsv(text: string): {
   const [header, ...body] = records
   if (!header || header.bad) return { rows: [], errors, columns: [] }
 
-  const cols = header.fields.map((h) => h.trim().toLowerCase())
+  // Sem a coluna "frente" na primeira linha, não há cabeçalho: 1ª coluna = frente, 2ª = verso.
+  const named = header.fields.map((h) => h.trim().toLowerCase())
+  const hasHeader = named.includes('frente')
+  const cols = hasHeader ? named : ['frente', 'verso']
+  const dataRecords = hasHeader ? body : records
   const idx = (name: string) => cols.indexOf(name)
   const iFront = idx('frente')
-  if (iFront < 0)
-    return {
-      rows: [],
-      errors: [
-        {
-          line: 1,
-          message:
-            'A primeira linha precisa ser o cabeçalho, com a coluna "frente" (ex.: frente,verso)',
-        },
-      ],
-      columns: [],
-    }
   const iBack = idx('verso')
   const iType = idx('tipo')
   const iDeck = idx('baralho')
@@ -132,7 +124,7 @@ export function parseCsv(text: string): {
   const get = (fields: string[], i: number) => (i < 0 ? '' : (fields[i] ?? ''))
 
   const rows: CsvRow[] = []
-  for (const { line, fields, bad } of body) {
+  for (const { line, fields, bad } of dataRecords) {
     if (bad) continue
     const front = unescapeFormula(get(fields, iFront))
     if (front.trim() === '') {

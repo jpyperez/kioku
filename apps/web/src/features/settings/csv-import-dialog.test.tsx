@@ -76,12 +76,17 @@ describe('CsvImportDialog', () => {
     expect(await screen.findByText(/2 criadas/)).toBeInTheDocument()
   })
 
-  it('texto colado com vírgula e sem cabeçalho explica o que falta', async () => {
-    const { user } = open()
+  it('texto colado com vírgula e sem cabeçalho: frente, verso', async () => {
+    const { ctx, user } = open()
     await user.click(screen.getByLabelText(t.settings.csv.paste))
     await user.paste('uma,um\nduas,dois\n')
-    expect(await screen.findByText(t.settings.csv.toCreate(0))).toBeInTheDocument()
-    expect(screen.getByText(/primeira linha precisa ser o cabeçalho/)).toBeInTheDocument()
+    expect(await screen.findByText(t.settings.csv.toCreate(2))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t.settings.csv.run }))
+    await waitFor(async () => {
+      const decks = await listDecks(ctx)
+      const notes = await listNotes(ctx, decks[0]?.id as string)
+      expect(notes).toHaveLength(2)
+    })
   })
 
   it('texto colado separado por vírgula, com cabeçalho', async () => {

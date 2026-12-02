@@ -48,18 +48,19 @@ test('erros por linha não bloqueiam as outras', () => {
   expect(r.rows.map((x) => x.front)).toEqual(['ok'])
 })
 
-test('cabeçalho sem frente', () => {
-  expect(parseCsv('pergunta;resposta\na;b')).toEqual({
-    rows: [],
-    errors: [
-      {
-        line: 1,
-        message:
-          'A primeira linha precisa ser o cabeçalho, com a coluna "frente" (ex.: frente,verso)',
-      },
-    ],
-    columns: [],
-  })
+test('sem cabeçalho: 1ª coluna é a frente e a 2ª o verso, linhas contadas desde 1', () => {
+  const r = parseCsv('uma,um\nduas,dois,sobra\n')
+  expect(r.errors).toEqual([])
+  expect(r.columns).toEqual(['verso'])
+  expect(r.rows.map((x) => [x.line, x.front, x.back, x.type, x.deck])).toEqual([
+    [1, 'uma', 'um', 'basico', null],
+    [2, 'duas', 'dois', 'basico', null],
+  ])
+})
+
+test('sem cabeçalho e só uma coluna: verso vazio', () => {
+  const r = parseCsv('so frente\n')
+  expect(r.rows.map((x) => [x.front, x.back])).toEqual([['so frente', '']])
 })
 
 test('duplicados no arquivo e contra existentes', () => {
@@ -231,7 +232,8 @@ test('columns informa quais colunas opcionais existem no cabeçalho', () => {
     'verso',
   ])
   expect(parseCsv('frente\na').columns).toEqual([])
-  expect(parseCsv('verso\na').columns).toEqual([])
+  // sem "frente" na 1ª linha não há cabeçalho: vale frente,verso
+  expect(parseCsv('verso\na').columns).toEqual(['verso'])
 })
 
 describe('limites do servidor', () => {
