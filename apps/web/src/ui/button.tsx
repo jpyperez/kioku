@@ -7,10 +7,10 @@ const base =
 
 export type ButtonSize = 'md' | 'sm'
 
-// `sm`: mais baixo para listas densas, mas ainda com 40px de altura para o toque.
+// `sm`: mais compacto na largura e no texto, mas com os mesmos 44px de toque que a Apple pede.
 const sizes: Record<ButtonSize, string> = {
   md: 'min-h-11 min-w-11 px-4 text-base',
-  sm: 'min-h-10 min-w-10 px-3 text-sm',
+  sm: 'min-h-11 min-w-11 px-3 text-sm',
 }
 
 const variants: Record<ButtonVariant, string> = {

@@ -72,7 +72,7 @@ export function TodayPage() {
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-content text-base">{d.name}</h2>
-            <p className="text-xs text-ink-muted">
+            <p className="text-sm text-ink-muted">
               {d.total > 0 ? `${t.today.learnedOf(d.learned, d.total)} · ${counts}` : counts}
             </p>
           </div>

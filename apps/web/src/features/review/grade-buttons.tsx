@@ -25,7 +25,7 @@ export function GradeButtons({
           onClick={() => onRate(r)}
         >
           <span className="text-base font-medium">{t.review.grades[r]}</span>
-          <span className="text-xs text-ink-muted">{intervals[r].label}</span>
+          <span className="text-sm text-ink-muted">{intervals[r].label}</span>
         </button>
       ))}
     </div>
