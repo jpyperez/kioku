@@ -41,7 +41,7 @@ pnpm --filter @kioku/api db:migrate  # aplica as migrações no banco de DATABAS
 
 ## Deploy (Vercel + Neon)
 
-Produção em `https://kioku.hyoou.dev`: um só projeto da Vercel com dois *services* na mesma origem, o PWA estático (`web`) e a API Hono como função Node (`api`). Só `main` publica; não há previews por PR nem banco de preview. A configuração está em [vercel.json](vercel.json):
+Produção em `https://kioku.hyoou.dev`: um só projeto da Vercel com dois _services_ na mesma origem, o PWA estático (`web`) e a API Hono como função Node (`api`). Só `main` publica; não há previews por PR nem banco de preview. A configuração está em [vercel.json](vercel.json):
 
 - serviço `api` (raiz `apps/api`, framework `hono`, entrada `vercel-entry.mjs`, `maxDuration` 30 s): build `pnpm db:migrate && pnpm build`. As migrações rodam no banco de produção antes de publicar (um erro nelas derruba o deploy) e depois o esbuild gera `dist/server.mjs` (um só arquivo ESM, importado por `vercel-entry.mjs`);
 - serviço `web` (raiz `apps/web`, framework `vite`, saída `dist`): build `pnpm build`. Dentro dele, o que não é arquivo cai no SPA (`index.html`), menos `/assets/*`: um asset com hash antigo responde 404 em vez de HTML. `sw.js` sai com `Cache-Control: no-cache`;

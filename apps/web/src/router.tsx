@@ -13,15 +13,6 @@ import { ReviewPage } from './features/review/review-page'
 import { SettingsPage } from './features/settings/settings-page'
 import { TodayPage } from './features/today/today-page'
 import { AppShell } from './shell/app-shell'
-import { t } from './strings/pt-BR'
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <div>
-      <h1>{title}</h1>
-    </div>
-  )
-}
 
 const rootRoute = createRootRoute({ component: AppShell })
 
