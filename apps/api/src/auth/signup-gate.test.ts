@@ -63,6 +63,21 @@ async function setup() {
   return { db, auth }
 }
 
+/** Tudo o que um argumento de log revelaria impresso: mensagem, causa e stack incluídas. */
+function describeArg(arg: unknown): string {
+  if (arg instanceof Error) {
+    return `${arg.name} ${arg.message} ${arg.stack ?? ''} ${describeArg(arg.cause)}`
+  }
+  if (typeof arg === 'object' && arg !== null) {
+    try {
+      return JSON.stringify(arg)
+    } catch {
+      return String(arg)
+    }
+  }
+  return String(arg)
+}
+
 function cookiePairs(setCookies: string[]): string[] {
   return setCookies.map((c) => c.split(';')[0] ?? '').filter((c) => !c.endsWith('='))
 }
@@ -255,6 +270,27 @@ describe('portão de cadastro (Better Auth + Google)', () => {
     expect(r.error).not.toBeNull()
     expect(await users(db)).toEqual([])
     expect(await findUsableInvite(db, token)).toEqual({ id })
+  })
+
+  it('o logger do Better Auth não imprime o e-mail quando gravar o usuário falha', async () => {
+    const { db, auth } = await setup()
+    const { token } = await createInvite(db, 'admin-1')
+    await db.execute(sql`
+      create function recusa_log() returns trigger language plpgsql as $$
+      begin raise exception 'falha simulada' using errcode = 'P0001'; end $$
+    `)
+    await db.execute(sql`
+      create trigger recusa_log before insert on "user" for each row execute function recusa_log()
+    `)
+    const spies = (['error', 'warn', 'log', 'info', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    )
+    const r = await googleLogin(auth, google('c1', 'bia@example.test'), token)
+    expect(r.error).not.toBeNull()
+    const printed = spies.flatMap((s) => s.mock.calls.flat().map(describeArg)).join('\n')
+    expect(printed).toContain('Unable to create OAuth user')
+    expect(printed).not.toContain('bia@example.test')
+    expect(printed).not.toContain('falha simulada')
   })
 
   it('falha ao devolver o convite é registrada só com nome/código', async () => {

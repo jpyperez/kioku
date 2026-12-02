@@ -10,6 +10,20 @@ describe('api', () => {
     expect(await res.json()).toEqual({ ok: true })
   })
 
+  it('corpo acima de 4 MB responde 413 antes de chegar à rota (limite da Vercel é ~4,5 MB)', async () => {
+    const { app, asUser } = await createTestApp()
+    const big = JSON.stringify({ x: 'a'.repeat(4 * 1024 * 1024) })
+    const sync = await asUser('u1').fetch('/api/sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: big,
+    })
+    expect(sync.status).toBe(413)
+    expect(await sync.json()).toEqual({ error: 'payload_too_large' })
+    const accept = await app.request('/api/invites/accept', { method: 'POST', body: big })
+    expect(accept.status).toBe(413)
+  })
+
   it('GET /api/me sem cabeçalho responde 401', async () => {
     const { app } = await createTestApp()
     const res = await app.request('/api/me')

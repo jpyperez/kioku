@@ -48,6 +48,9 @@ export function createAuth(deps: { db: Db; env: AuthEnv }) {
       },
     },
     advanced: { defaultCookieAttributes: { sameSite: 'lax' } },
+    // O logger padrão imprime o erro inteiro do Drizzle ("Unable to create OAuth user"), que traz
+    // os parâmetros da consulta (e-mail). Aqui só sai a mensagem fixa e nome/código dos erros.
+    logger: { level: 'warn', log: safeAuthLog },
     databaseHooks: {
       user: {
         create: {
@@ -105,6 +108,19 @@ export function authPortFor(auth: Auth): AuthPort {
       return { id: session.user.id, role: session.user.role === 'admin' ? 'admin' : 'user' }
     },
   }
+}
+
+/** Log do Better Auth sem dados: argumentos viram só nome/código (erros) ou o tipo (o resto). */
+export function safeAuthLog(
+  level: 'debug' | 'info' | 'warn' | 'error',
+  message: string,
+  ...args: unknown[]
+): void {
+  const tags = args.map((a) => (a instanceof Error ? errorTag(a) : `<${typeof a}>`))
+  const line = ['[better-auth]', message, ...tags].join(' ')
+  if (level === 'error') console.error(line)
+  else if (level === 'warn') console.warn(line)
+  else console.log(line)
 }
 
 function errorTag(err: unknown): string {

@@ -6,6 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
     "dev": "tsx watch src/dev.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
@@ -26,6 +27,7 @@
     "@types/node": "^24.19.4",
     "@types/ws": "^8.18.1",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "~0.28.2",
     "fake-indexeddb": "^6.2.8",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",

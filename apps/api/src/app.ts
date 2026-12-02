@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import type { Db } from './db/client'
 import { inviteAcceptRoute, inviteAdminRoutes } from './routes/invites'
 import { applySync } from './sync/handler'
@@ -23,8 +24,19 @@ export interface AppDeps {
 
 type Env = { Variables: { user: AuthUser } }
 
+export const MAX_BODY_BYTES = 4 * 1024 * 1024
+
 export function createApp(deps: AppDeps): Hono {
   const api = new Hono<Env>()
+
+  // Abaixo do limite de corpo da Vercel (~4,5 MB), para responder 413 em JSON e não um erro da borda.
+  api.use(
+    '*',
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => c.json({ error: 'payload_too_large' }, 413),
+    }),
+  )
 
   api.get('/health', (c) => c.json({ ok: true }))
 
