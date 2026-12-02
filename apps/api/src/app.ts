@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { Db } from './db/client'
+import type { OptimizeFn } from './fsrs/optimizer'
 import { errorTag } from './log'
 import type { PushConfig } from './push/config'
 import type { PushSender } from './push/types'
 import { requireJson } from './require-json'
+import { fsrsRunRoute } from './routes/fsrs'
 import { inviteAcceptRoute, inviteAdminRoutes } from './routes/invites'
 import { pushPublicRoute, pushRunRoute, pushSubscribeRoutes } from './routes/push'
 import { applySync } from './sync/handler'
@@ -29,6 +31,8 @@ export interface AppDeps {
   env: { adminEmail: string; baseUrl: string }
   /** Lembrete por Web Push; sem ele as rotas de push respondem 503. */
   push?: { config: PushConfig; send: PushSender; now?: () => number }
+  /** Otimização automática dos pesos FSRS (cron semanal); sem ela a rota responde 503. */
+  fsrs?: { cronSecret: string; optimize: OptimizeFn; now?: () => number }
 }
 
 type Env = { Variables: { user: AuthUser } }
@@ -58,6 +62,7 @@ export function createApp(deps: AppDeps): Hono {
   api.route('/', inviteAcceptRoute(deps.db))
   api.route('/', pushPublicRoute(deps.push?.config))
   api.route('/', pushRunRoute(deps.db, deps.push))
+  api.route('/', fsrsRunRoute(deps.db, deps.fsrs))
 
   const protectedApi = new Hono<Env>()
   protectedApi.use('*', async (c, next) => {

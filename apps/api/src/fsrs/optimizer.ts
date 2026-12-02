@@ -1,10 +1,10 @@
 import { defaultFsrs6Params, type FsrsItem, validateFsrs6Params } from '@kioku/core'
-import {
-  computeParameters,
-  FSRSBinding,
-  FSRSBindingItem,
-  FSRSBindingReview,
-} from '@open-spaced-repetition/binding'
+
+type Binding = typeof import('@open-spaced-repetition/binding')
+
+// Importado só quando o cron roda: se o binário nativo não carregar, só a otimização falha,
+// nunca a API inteira na importação.
+const loadBinding = (): Promise<Binding> => import('@open-spaced-repetition/binding')
 
 export interface OptimizeResult {
   params: number[]
@@ -20,8 +20,10 @@ export type OptimizeFn = (
 
 const HOLDOUT_EVERY = 5
 
-const toBinding = (items: FsrsItem[]) =>
-  items.map((it) => new FSRSBindingItem(it.map((s) => new FSRSBindingReview(s.rating, s.deltaT))))
+const toBinding = (b: Binding, items: FsrsItem[]) =>
+  items.map(
+    (it) => new b.FSRSBindingItem(it.map((s) => new b.FSRSBindingReview(s.rating, s.deltaT))),
+  )
 
 /**
  * Os itens de um cartão são prefixos consecutivos de tamanhos 2..n: o item de tamanho 2 abre um
@@ -39,18 +41,19 @@ function splitByCard(items: FsrsItem[]): { train: FsrsItem[]; holdout: FsrsItem[
   return holdout.length > 0 ? { train, holdout } : { train: items, holdout: items }
 }
 
-const logLoss = (params: number[], items: FsrsItem[]): number =>
-  new FSRSBinding(params).evaluate(toBinding(items)).logLoss
+const logLoss = (b: Binding, params: number[], items: FsrsItem[]): number =>
+  new b.FSRSBinding(params).evaluate(toBinding(b, items)).logLoss
 
 export const bindingOptimize: OptimizeFn = async (items, currentParams) => {
+  const b = await loadBinding()
   const { train, holdout } = splitByCard(items)
-  const params = await computeParameters(toBinding(train), {
+  const params = await b.computeParameters(toBinding(b, train), {
     modelVersion: 'FSRS-6',
     enableShortTerm: true,
   })
   if (!validateFsrs6Params(params)) throw new Error('otimizador devolveu pesos inválidos')
-  const lossBefore = logLoss(currentParams ?? defaultFsrs6Params(), holdout)
-  const lossAfter = logLoss(params, holdout)
+  const lossBefore = logLoss(b, currentParams ?? defaultFsrs6Params(), holdout)
+  const lossAfter = logLoss(b, params, holdout)
   if (!Number.isFinite(lossBefore) || !Number.isFinite(lossAfter)) {
     throw new Error('otimizador devolveu perda não finita')
   }

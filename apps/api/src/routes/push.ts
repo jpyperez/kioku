@@ -84,7 +84,7 @@ export function pushSubscribeRoutes(db: Db, enabled: boolean, now: () => number)
 const sha256 = (v: string): Buffer => createHash('sha256').update(v).digest()
 
 /** Compara em tempo constante; o hash iguala os tamanhos para `timingSafeEqual` não lançar. */
-const bearerMatches = (header: string | undefined, secret: string): boolean => {
+export const bearerMatches = (header: string | undefined, secret: string): boolean => {
   const match = /^Bearer (.+)$/.exec(header ?? '')
   return match?.[1] !== undefined && timingSafeEqual(sha256(match[1]), sha256(secret))
 }

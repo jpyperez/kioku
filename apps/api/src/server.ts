@@ -5,6 +5,7 @@ import { createApp } from './app'
 import { authPortFor, createAuth } from './auth/auth'
 import { createDb } from './db/client'
 import { loadEnv } from './env'
+import { bindingOptimize } from './fsrs/optimizer'
 import { buildPushDeps } from './push/build-push-deps'
 
 const env = loadEnv(process.env)
@@ -30,6 +31,10 @@ const app = createApp({
   authHandler: (req) => auth.handler(req),
   env: { adminEmail: env.ADMIN_EMAIL, baseUrl: env.BETTER_AUTH_URL },
   ...(push ? { push } : {}),
+  // Sem CRON_SECRET a rota da otimização FSRS responde 503.
+  ...(process.env.CRON_SECRET?.trim()
+    ? { fsrs: { cronSecret: process.env.CRON_SECRET.trim(), optimize: bindingOptimize } }
+    : {}),
 })
 
 // Formato da Vercel para Hono: o app como export default (objeto com `fetch`, assinatura Web).
