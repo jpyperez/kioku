@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm'
 import type { AuthPort } from '../app'
 import type { Db } from '../db/client'
 import * as schema from '../db/schema'
+import { errorTag } from '../log'
 import { claimInvite, findUsableInvite, releaseInvite } from './invites'
 
 export const INVITE_COOKIE = 'kioku_invite'
@@ -110,6 +111,7 @@ export function authPortFor(auth: Auth): AuthPort {
   }
 }
 
+// Supõe que as mensagens do Better Auth são textos fixos; dados só chegam nos argumentos.
 /** Log do Better Auth sem dados: argumentos viram só nome/código (erros) ou o tipo (o resto). */
 export function safeAuthLog(
   level: 'debug' | 'info' | 'warn' | 'error',
@@ -121,10 +123,4 @@ export function safeAuthLog(
   if (level === 'error') console.error(line)
   else if (level === 'warn') console.warn(line)
   else console.log(line)
-}
-
-function errorTag(err: unknown): string {
-  if (!(err instanceof Error)) return 'unknown'
-  const code = (err.cause as { code?: unknown } | undefined)?.code
-  return typeof code === 'string' ? `${err.name} ${code}` : err.name
 }

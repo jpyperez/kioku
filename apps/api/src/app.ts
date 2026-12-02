@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { Db } from './db/client'
+import { errorTag } from './log'
 import { inviteAcceptRoute, inviteAdminRoutes } from './routes/invites'
 import { applySync } from './sync/handler'
 import { syncRequestSchema } from './sync/schemas'
@@ -77,10 +78,4 @@ export function createApp(deps: AppDeps): Hono {
   api.route('/', protectedApi)
 
   return new Hono().route('/api', api)
-}
-
-function errorTag(err: unknown): string {
-  if (!(err instanceof Error)) return 'unknown'
-  const code = (err.cause as { code?: unknown } | undefined)?.code
-  return typeof code === 'string' ? `${err.name} ${code}` : err.name
 }
