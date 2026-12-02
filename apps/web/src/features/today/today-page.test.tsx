@@ -1,5 +1,6 @@
 import { createDeck, createNote, reorderDecks, reviewCard, saveSettings } from '@kioku/data'
 import { act, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { t } from '../../strings/pt-BR'
 import { renderApp } from '../../test-render'
@@ -46,7 +47,7 @@ describe('TodayPage', () => {
     expect(screen.getByRole('link', { name: t.today.studyAll })).toHaveAttribute('href', '/revisao')
   })
 
-  it('mostra os baralhos na ordem escolhida pelo usuário, cada um com sua alça de arrastar', async () => {
+  it('mostra os baralhos na ordem escolhida pelo usuário, sem alças fora do modo de edição', async () => {
     const ctx = makeTestCtx()
     const a = await createDeck(ctx, 'Alfa')
     const b = await createDeck(ctx, 'Beta')
@@ -56,11 +57,46 @@ describe('TodayPage', () => {
     await screen.findByRole('heading', { name: 'Gama', level: 2 })
     const names = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(names).toEqual(['Gama', 'Alfa', 'Beta'])
-    for (const name of names) {
-      expect(
-        screen.getByRole('button', { name: t.sortable.handle(name ?? '') }),
-      ).toBeInTheDocument()
-    }
+    expect(screen.queryByRole('button', { name: /^Reordenar/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(`^${t.decks.rename}`) })).toBeNull()
+  })
+
+  it('Editar mostra alça, Renomear e Apagar em cada baralho e esconde o Estudar; Concluir volta', async () => {
+    const user = userEvent.setup()
+    const ctx = makeTestCtx()
+    const a = await createDeck(ctx, 'Alfa')
+    await addNote(ctx, a.id, 1)
+    renderApp('/', ctx)
+    await user.click(await screen.findByRole('button', { name: t.today.edit }))
+    expect(screen.getByRole('button', { name: t.sortable.handle('Alfa') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `${t.decks.rename}: Alfa` })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `${t.decks.delete}: Alfa` })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t.decks.study })).toBeNull()
+    await user.click(screen.getByRole('button', { name: t.today.editDone }))
+    expect(screen.queryByRole('button', { name: t.sortable.handle('Alfa') })).toBeNull()
+    expect(screen.getByRole('link', { name: t.decks.study })).toBeInTheDocument()
+  })
+
+  it('renomeia e apaga um baralho pelo modo de edição, com aviso', async () => {
+    const user = userEvent.setup()
+    const ctx = makeTestCtx()
+    await createDeck(ctx, 'Alfa')
+    await createDeck(ctx, 'Beta')
+    renderApp('/', ctx)
+    await user.click(await screen.findByRole('button', { name: t.today.edit }))
+
+    await user.click(screen.getByRole('button', { name: `${t.decks.rename}: Alfa` }))
+    const name = await screen.findByLabelText(t.decks.nameLabel)
+    await user.clear(name)
+    await user.type(name, 'Omega')
+    await user.click(screen.getByRole('button', { name: t.decks.save }))
+    expect(await screen.findByText(t.decks.renamed('Omega'))).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Omega', level: 2 })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: `${t.decks.delete}: Beta` }))
+    await user.click(await screen.findByRole('button', { name: t.decks.confirmDelete }))
+    expect(await screen.findByText(t.decks.deleted('Beta'))).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Beta', level: 2 })).toBeNull()
   })
 
   it('newPerDay = 0 com só cartões novos: 0 novos e Estudar tudo desabilitado', async () => {
