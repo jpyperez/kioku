@@ -237,7 +237,7 @@ Responsável por — e coberto por testes antes do código:
 
 **Entregue:** `getStreakSummary` em `@kioku/data` (sequência, aviso e semana), chama + número e avisos (proteção usada / sequência recomeça) na tela Hoje, passo de celebração da sequência no fim da sessão (botão "Continuar" quando a meta do dia fecha) e teste e2e que atravessa a celebração.
 
-**Falta:** calendário/heatmap, conquistas, meta e lembrete nos Ajustes, M3b (Web Push + cron). Lacunas conhecidas: verificação visual no navegador da celebração (escuro, 375px, movimento reduzido); contraste do ícone congelado e dos anéis de dias vazios; breve troca link→botão no fim da sessão enquanto a sequência carrega; foco após "Continuar".
+**Falta:** calendário/heatmap, conquistas, meta e lembrete nos Ajustes, M3b (Web Push + cron). Revisão final (2026-12-02): resolvidos a troca link→botão no fim da sessão (a celebração só espera os dados quando a meta não fechou agora), o foco após "Continuar" (título acessível focado) e a verificação visual no navegador (claro/escuro, 375px e desktop, movimento reduzido; contraste do ícone congelado, do contorno tracejado e dos anéis vazios ≥ 3:1). Ainda em aberto: letras repetidas na tira de dias, `t.streak.unit`/`label` duplicados, teste de UI para `noticeFrozen(n>1)` e erro de carga no `Promise.all` da consulta.
 
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 
