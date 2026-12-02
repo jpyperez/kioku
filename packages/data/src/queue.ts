@@ -29,7 +29,27 @@ export async function newBudgetLeft(ctx: Ctx): Promise<number> {
   return Math.max(0, s.newPerDay - used)
 }
 
-export async function getQueue(ctx: Ctx, opts: { deckId?: string } = {}): Promise<QueueItem[]> {
+/** Embaralha uma cópia (Fisher-Yates); `random` devolve um número em [0, 1). */
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const a = out[i] as T
+    out[i] = out[j] as T
+    out[j] = a
+  }
+  return out
+}
+
+/**
+ * Fila do estudo: vencidos primeiro, na ordem do espaçamento (mais atrasado antes); depois os
+ * novos, em ordem aleatória. O sorteio vale também para QUAIS novos entram quando há mais novos
+ * que o orçamento do dia. Calculada uma vez por sessão de estudo, então a ordem não muda no meio.
+ */
+export async function getQueue(
+  ctx: Ctx,
+  opts: { deckId?: string; random?: () => number } = {},
+): Promise<QueueItem[]> {
   const now = ctx.now()
   const [rows, notes, decks] = await Promise.all([
     ctx.db.cardState.toArray(),
@@ -58,13 +78,13 @@ export async function getQueue(ctx: Ctx, opts: { deckId?: string } = {}): Promis
     .sort((a, b) => a.due - b.due || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const budget = await newBudgetLeft(ctx)
   const created = (r: CardStateRow) => liveNotes.get(r.noteId)?.createdAt ?? 0
-  const fresh = usable
+  const newCards = usable
     .filter((r) => r.isNew)
     .sort(
       (a, b) =>
         created(a) - created(b) || a.noteId.localeCompare(b.noteId) || a.ordinal - b.ordinal,
     )
-    .slice(0, budget)
+  const fresh = shuffled(newCards, opts.random ?? Math.random).slice(0, budget)
   return [...due, ...fresh].map(item)
 }
 

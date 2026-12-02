@@ -1,7 +1,7 @@
 import { createDeck, createNote } from '@kioku/data'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../strings/pt-BR'
 import { renderApp } from '../../test-render'
 import { makeTestCtx } from '../../test-utils'
@@ -22,6 +22,12 @@ async function setup(count = 2, path = '/revisao') {
   const view = renderApp(path, ctx)
   return { user: userEvent.setup(), deck, ...view }
 }
+
+// Os cartões novos vêm em ordem aleatória; 0.999 mantém a ordem de criação nos testes.
+beforeEach(() => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.999)
+})
+afterEach(() => vi.restoreAllMocks())
 
 describe('ReviewPage', () => {
   it('mostrar resposta revela o verso e 4 botões com rótulos e intervalos', async () => {

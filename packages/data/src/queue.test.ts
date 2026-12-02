@@ -47,15 +47,44 @@ describe('getQueue', () => {
     expect(await getQueue(ctx)).toEqual([])
   })
 
-  it('limita novos por newPerDay, na ordem de criação', async () => {
+  it('limita novos por newPerDay', async () => {
     const { ctx, add } = await setup(2)
-    const a = await add('a')
-    const b = await add('b')
+    await add('a')
+    await add('b')
     await add('c')
     const q = await getQueue(ctx)
     expect(q).toHaveLength(2)
     expect(q.every((i) => i.isNew)).toBe(true)
-    expect(q.map((i) => i.noteId)).toEqual([a.id, b.id])
+  })
+
+  it('novos vêm em ordem aleatória e o sorteio escolhe quais entram no orçamento', async () => {
+    const { ctx, add } = await setup(2)
+    const a = await add('a')
+    const b = await add('b')
+    const c = await add('c')
+    const ids = [a.id, b.id, c.id]
+    // random() sempre 0: Fisher-Yates leva o 1º para o fim -> [b, c, a]; orçamento 2 -> [b, c]
+    const first = await getQueue(ctx, { random: () => 0 })
+    expect(first.map((i) => i.noteId)).toEqual([b.id, c.id])
+    // random() quase 1: ninguém sai do lugar -> [a, b, c]; orçamento 2 -> [a, b]
+    const second = await getQueue(ctx, { random: () => 0.999 })
+    expect(second.map((i) => i.noteId)).toEqual([a.id, b.id])
+    // sem injeção usa Math.random: sempre 2 dos 3 existentes, sem repetir
+    const q = await getQueue(ctx)
+    expect(new Set(q.map((i) => i.noteId)).size).toBe(2)
+    expect(q.every((i) => ids.includes(i.noteId))).toBe(true)
+  })
+
+  it('o sorteio não mexe nos vencidos, que vêm antes e na ordem do espaçamento', async () => {
+    const { ctx, add } = await setup(5)
+    const a = await add('a')
+    const b = await add('b')
+    await add('c')
+    await ctx.db.cardState.update(`${a.id}:0`, { isNew: false, due: ctx.now() - 1000 })
+    await ctx.db.cardState.update(`${b.id}:0`, { isNew: false, due: ctx.now() - 9000 })
+    const q = await getQueue(ctx, { random: () => 0 })
+    expect(q.map((i) => i.isNew)).toEqual([false, false, true])
+    expect(q.slice(0, 2).map((i) => i.cardId)).toEqual([`${b.id}:0`, `${a.id}:0`])
   })
 
   it('vencido vem antes dos novos', async () => {
@@ -108,9 +137,10 @@ describe('getQueue', () => {
     await ctx.db.cardState.update(`${o.id}:0`, { isNew: false, due: ctx.now() + 86_400_000 })
     expect(await newBudgetLeft(ctx)).toBe(1)
     const q = await getQueue(ctx, { deckId: deck.id })
-    expect(q.map((i) => i.noteId)).toEqual([a.id])
+    // sobra 1 no orçamento: entra um dos dois novos do baralho, sorteado
+    expect(q).toHaveLength(1)
+    expect([a.id, b.id]).toContain(q[0]?.noteId)
     expect(q.every((i) => i.deckId === deck.id)).toBe(true)
-    expect(b.id).toBeDefined()
   })
 
   it('cartões inativos e de baralho apagado não aparecem', async () => {

@@ -1,6 +1,6 @@
 import { createDeck, createNote, deleteNote, saveSettings } from '@kioku/data'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setCtxForTests } from '../../data/app-data'
 import { makeTestCtx } from '../../test-utils'
 import { useReviewSession } from './use-review-session'
@@ -24,6 +24,12 @@ async function seed(count: number, deckName = 'Inglês') {
   }
   return { ctx, deck, notes }
 }
+
+// Os cartões novos vêm em ordem aleatória; 0.999 mantém a ordem de criação nos testes.
+beforeEach(() => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.999)
+})
+afterEach(() => vi.restoreAllMocks())
 
 describe('useReviewSession', () => {
   it('sem cartões → empty', async () => {

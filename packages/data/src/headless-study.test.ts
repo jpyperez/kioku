@@ -72,7 +72,9 @@ describe('estudo sem cabeça de ponta a ponta', () => {
     expect(await ctx.db.cardState.count()).toBe(5)
 
     const first = await getQueue(ctx)
-    expect(first.map((q) => q.cardId)).toEqual([`${basic.id}:0`, `${both.id}:0`, `${both.id}:1`])
+    // Os novos vêm em ordem aleatória: o orçamento (3) pega 3 dos 5 cartões novos.
+    expect(first).toHaveLength(3)
+    expect(new Set(first.map((q) => q.cardId)).size).toBe(3)
     expect(first.every((q) => q.isNew)).toBe(true)
 
     // 2. Três revisões com notas diferentes; a 4ª (20 min depois) grava o único DayMark do dia.
@@ -107,7 +109,9 @@ describe('estudo sem cabeça de ponta a ponta', () => {
     expect(firstNew).toBeGreaterThan(0)
     expect(dueIds).toContain(againId)
     expect(next.slice(firstNew).every((q) => q.isNew)).toBe(true)
-    expect(next.slice(firstNew).map((q) => q.cardId)).toEqual([`${cloze.id}:1`, `${cloze.id}:2`])
+    // Restam 2 novos no baralho (3 já foram estudados): entram os dois, em qualquer ordem.
+    expect(next.slice(firstNew)).toHaveLength(2)
+    expect(next.slice(firstNew).every((q) => q.isNew)).toBe(true)
     expect((await getTodaySummary(ctx)).reviewedToday).toBe(0)
 
     // 4. Backup → banco novo → importação → reconstrução: cardState idêntico; reimportar não muda nada.
