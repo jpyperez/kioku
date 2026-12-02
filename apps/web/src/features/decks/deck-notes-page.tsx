@@ -26,7 +26,8 @@ async function loadDeck(c: Ctx, deckId: string) {
 }
 
 export function DeckNotesPage({ deckId }: { deckId: string }) {
-  const data = useLiveData((c) => loadDeck(c, deckId))
+  // Relê a cada 30 s: o que vence agora muda com o relógio.
+  const data = useLiveData((c) => loadDeck(c, deckId), { refreshMs: 30_000 })
 
   if (data === undefined) {
     return (

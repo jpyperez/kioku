@@ -1,8 +1,11 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { LoginPage } from '../auth/login-page'
 import { useSession } from '../auth/session'
+import { refreshLiveData } from '../data/app-data'
 import { t } from '../strings/pt-BR'
+import { useSyncTrigger } from '../sync/sync-provider'
 import { Button } from '../ui/button'
+import { PullToRefresh } from '../ui/pull-to-refresh'
 import { ToastProvider } from '../ui/toast'
 
 const items = [
@@ -54,8 +57,19 @@ export function AppShell() {
 function AppLayout() {
   // Durante a revisão a navegação some: a tela inteira é do cartão.
   const studying = useRouterState({ select: (s) => s.location.pathname.startsWith('/revisao') })
+  const triggerSync = useSyncTrigger()
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-surface text-ink md:flex-row-reverse">
+      {studying ? null : (
+        <PullToRefresh
+          onRefresh={() => {
+            // Sincroniza (o que chegar atualiza as telas sozinho) e já recalcula o que depende
+            // do relógio.
+            triggerSync()
+            refreshLiveData()
+          }}
+        />
+      )}
       <main
         data-scroll-root
         className="min-h-0 flex-1 overflow-y-auto font-ui [overscroll-behavior-y:contain] pt-[env(safe-area-inset-top)]"

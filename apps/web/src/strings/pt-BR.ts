@@ -265,5 +265,10 @@ export const t = {
     cancelled: (name: string) => `Reordenação de ${name} cancelada.`,
   },
   errors: { generic: 'Algo deu errado. Tente de novo.' },
-  common: { loading: 'Carregando…', cancel: 'Cancelar', close: 'Fechar' },
+  common: {
+    loading: 'Carregando…',
+    refreshing: 'Atualizando…',
+    cancel: 'Cancelar',
+    close: 'Fechar',
+  },
 } as const

@@ -19,6 +19,9 @@ import { StreakNotice } from '../streak/streak-notice'
 
 type DeckDialog = { kind: 'rename'; deck: DeckRef } | { kind: 'delete'; deck: DeckRef } | null
 
+// O que vence "agora" muda com o relógio: reler de vez em quando, sem sair e voltar ao app.
+const LIVE_CLOCK = { refreshMs: 30_000 }
+
 const cardClass = 'rounded-card border border-line bg-surface-raised'
 
 export function TodayPage() {
@@ -29,7 +32,7 @@ export function TodayPage() {
       getStreakSummary(c),
     ])
     return { summary, decks, streak }
-  })
+  }, LIVE_CLOCK)
   // Editar (ordenar, renomear, apagar) é raro: fora dele a lista fica só com o Estudar.
   const [editing, setEditing] = useState(false)
   const [dialog, setDialog] = useState<DeckDialog>(null)
