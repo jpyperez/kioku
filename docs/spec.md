@@ -238,7 +238,7 @@ Responsável por — e coberto por testes antes do código:
 
 **Entregue:** `getStreakSummary` em `@kioku/data` (sequência, aviso e semana), chama + número e avisos (proteção usada / sequência recomeça) na tela Hoje, passo de celebração da sequência no fim da sessão (botão "Continuar" quando a meta do dia fecha) e teste e2e que atravessa a celebração.
 
-**Falta:** calendário/heatmap, conquistas, meta e lembrete nos Ajustes, M3b (Web Push + cron). Revisão final (2026-12-02): resolvidos a troca link→botão no fim da sessão (a celebração só espera os dados quando a meta não fechou agora), o foco após "Continuar" (título acessível focado) e a verificação visual no navegador (claro/escuro, 375px e desktop, movimento reduzido; contraste do ícone congelado, do contorno tracejado e dos anéis vazios ≥ 3:1). Ainda em aberto: letras repetidas na tira de dias, `t.streak.unit`/`label` duplicados, teste de UI para `noticeFrozen(n>1)` e erro de carga no `Promise.all` da consulta.
+**Falta:** nada do escopo original (calendário/heatmap e conquistas vieram no M3c; meta e lembrete nos Ajustes e o Web Push no M3b). Revisão final (2026-12-02): resolvidos a troca link→botão no fim da sessão (a celebração só espera os dados quando a meta não fechou agora), o foco após "Continuar" (título acessível focado) e a verificação visual no navegador (claro/escuro, 375px e desktop, movimento reduzido; contraste do ícone congelado, do contorno tracejado e dos anéis vazios ≥ 3:1). Ainda em aberto: letras repetidas na tira de dias, `t.streak.unit`/`label` duplicados, teste de UI para `noticeFrozen(n>1)` e erro de carga no `Promise.all` da consulta.
 
 ### M3b · Lembrete diário (Web Push) — implementado, aguardando verificação em produção (2026-12-02)
 
@@ -248,6 +248,10 @@ Responsável por — e coberto por testes antes do código:
 - Sair da conta não cancela a assinatura push do aparelho (o aparelho continua recebendo o lembrete do usuário anterior até desligar nos Ajustes).
 - Não há handler de `pushsubscriptionchange` no service worker: se o navegador renovar a assinatura, ela só volta a existir quando o usuário reativa o lembrete.
 - Falta teste de 415 (corpo que não é JSON) nas rotas de push.
+
+### M3c · Progresso — implementado (2026-12-02)
+
+**Entregue:** `getProgressSummary` em `@kioku/data`, tela Progresso no lugar da aba Novo (a nota nova segue em `/nota/novo`, pelo botão "+ Nota" de cada baralho), heatmap de 20 semanas (cumprido / protegido / sem estudo) e conquistas sem data de desbloqueio. **Segue aberto:** retenção e previsão de carga (M4); a meta diária já estava nos Ajustes.
 
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 

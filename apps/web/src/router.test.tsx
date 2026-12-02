@@ -44,6 +44,10 @@ describe('rotas', () => {
     await renderAt('/revisao')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t.review.title)
   })
+  it('/progresso', async () => {
+    await renderAt('/progresso')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t.progress.title)
+  })
   it('/nota/novo', async () => {
     await renderAt('/nota/novo')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t.editor.titleNew)

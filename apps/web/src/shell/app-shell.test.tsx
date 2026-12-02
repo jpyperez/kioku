@@ -16,7 +16,7 @@ describe('AppShell', () => {
       </SessionContext.Provider>,
     )
     const nav = await screen.findByRole('navigation')
-    for (const label of [t.nav.today, t.nav.decks, t.nav.new, t.nav.settings]) {
+    for (const label of [t.nav.today, t.nav.decks, t.nav.progress, t.nav.settings]) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument()
     }
     expect(within(nav).getByRole('link', { name: t.nav.decks })).toHaveAttribute(

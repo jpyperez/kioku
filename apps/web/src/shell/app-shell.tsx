@@ -11,7 +11,7 @@ import { ToastProvider } from '../ui/toast'
 const items = [
   { to: '/', label: t.nav.today, exact: true },
   { to: '/baralhos', label: t.nav.decks, exact: false },
-  { to: '/nota/novo', label: t.nav.new, exact: false },
+  { to: '/progresso', label: t.nav.progress, exact: false },
   { to: '/ajustes', label: t.nav.settings, exact: false },
 ] as const
 

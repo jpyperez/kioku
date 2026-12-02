@@ -37,7 +37,8 @@ test('cria baralho e nota, estuda, vê o fim da sessão e reabre offline', async
   await expect(page.getByRole('link', { name: /Inglês/ })).toBeVisible()
 
   // Nota Básica
-  await nav.getByRole('link', { name: 'Novo' }).click()
+  await page.getByRole('link', { name: /Inglês/ }).click()
+  await page.getByRole('link', { name: '+ Nota' }).click()
   await page.getByLabel('Frente').fill('ubiquitous')
   await page.getByLabel('Verso').fill('onipresente')
   await page.getByRole('button', { name: 'Salvar nota' }).click()

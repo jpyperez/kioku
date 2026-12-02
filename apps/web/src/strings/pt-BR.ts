@@ -35,7 +35,6 @@ export const t = {
     label: 'Navegação principal',
     today: 'Hoje',
     decks: 'Baralhos',
-    new: 'Novo',
     progress: 'Progresso',
     settings: 'Ajustes',
   },
