@@ -47,6 +47,7 @@ export const t = {
     deckCounts: (due: number, news: number) =>
       `${due} ${due === 1 ? 'vencido' : 'vencidos'} · ${news} ${news === 1 ? 'novo' : 'novos'}`,
     nothingToStudy: 'Nada para estudar agora.',
+    learnedOf: (learned: number, total: number) => `Aprendidos: ${learned} / ${total}`,
     studyAll: 'Estudar tudo',
     goalLabel: 'Meta do dia',
     goalMet: 'Meta do dia atingida',

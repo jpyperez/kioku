@@ -76,6 +76,27 @@ export function TodayPage() {
                 >
                   <div className="min-w-0">
                     <h2 className="truncate font-content text-lg">{d.name}</h2>
+                    {d.total > 0 ? (
+                      <>
+                        {/* Decorativa: os mesmos números estão no texto logo abaixo. */}
+                        <div
+                          aria-hidden
+                          className="my-1.5 flex h-1.5 overflow-hidden rounded-full bg-line/40"
+                        >
+                          <div
+                            className="h-full bg-accent"
+                            style={{ width: `${(d.learned / d.total) * 100}%` }}
+                          />
+                          <div
+                            className="h-full bg-accent/40"
+                            style={{ width: `${(d.learning / d.total) * 100}%` }}
+                          />
+                        </div>
+                        <p className="text-sm text-ink-muted">
+                          {t.today.learnedOf(d.learned, d.total)}
+                        </p>
+                      </>
+                    ) : null}
                     <p className="text-sm text-ink-muted">
                       {available ? t.today.deckCounts(d.due, news) : t.today.nothingToStudy}
                     </p>

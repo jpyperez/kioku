@@ -32,6 +32,7 @@ describe('TodayPage', () => {
       'li',
     ) as HTMLElement
     expect(ingles).toHaveTextContent(t.today.deckCounts(0, 2))
+    expect(ingles).toHaveTextContent(t.today.learnedOf(0, 2))
     expect(within(ingles).getByRole('link', { name: t.decks.study })).toHaveAttribute(
       'href',
       `/revisao?deck=${a.id}`,
@@ -41,6 +42,7 @@ describe('TodayPage', () => {
       .closest('li') as HTMLElement
     expect(within(vazio).getByRole('button', { name: t.decks.study })).toBeDisabled()
     expect(vazio).toHaveTextContent(t.today.nothingToStudy)
+    expect(vazio).not.toHaveTextContent('Aprendidos')
     expect(screen.getByRole('link', { name: t.today.studyAll })).toHaveAttribute('href', '/revisao')
   })
 
