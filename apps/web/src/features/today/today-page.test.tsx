@@ -1,5 +1,13 @@
-import { createDeck, createNote, reorderDecks, reviewCard, saveSettings } from '@kioku/data'
-import { act, screen, within } from '@testing-library/react'
+import { addDays, type StudyDay } from '@kioku/core'
+import {
+  createDeck,
+  createNote,
+  LOCAL_USER_ID,
+  reorderDecks,
+  reviewCard,
+  saveSettings,
+} from '@kioku/data'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { t } from '../../strings/pt-BR'
@@ -96,7 +104,9 @@ describe('TodayPage', () => {
     await user.click(screen.getByRole('button', { name: `${t.decks.delete}: Beta` }))
     await user.click(await screen.findByRole('button', { name: t.decks.confirmDelete }))
     expect(await screen.findByText(t.decks.deleted('Beta'))).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Beta', level: 2 })).toBeNull()
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Beta', level: 2 })).toBeNull(),
+    )
   })
 
   it('newPerDay = 0 com só cartões novos: 0 novos e Estudar tudo desabilitado', async () => {
@@ -162,5 +172,73 @@ describe('TodayPage', () => {
       'aria-valuenow',
       '0',
     )
+  })
+
+  describe('sequência', () => {
+    const TODAY: StudyDay = '2026-01-05'
+
+    async function setup(offsets: number[]) {
+      const ctx = makeTestCtx()
+      await saveSettings(ctx, { timezone: 'UTC', dayRolloverHour: 4 })
+      for (const o of offsets) {
+        const studyDay = addDays(TODAY, o)
+        await ctx.db.dayMarks.put({
+          id: `mark-${studyDay}`,
+          userId: LOCAL_USER_ID,
+          studyDay,
+          goalMetAt: ctx.now() + o * 86_400_000,
+        })
+      }
+      await createDeck(ctx, 'Inglês')
+      return ctx
+    }
+
+    it('mostra a sequência atual com rótulo acessível', async () => {
+      const ctx = await setup([-3, -2, -1])
+      renderApp('/', ctx)
+      expect(await screen.findByLabelText(t.streak.label(3))).toBeInTheDocument()
+    })
+
+    it('a chama fica apagada até a meta de hoje', async () => {
+      const ctx = await setup([-3, -2, -1])
+      renderApp('/', ctx)
+      const el = await screen.findByLabelText(t.streak.label(3))
+      expect(el).toHaveAttribute('data-lit', 'false')
+    })
+
+    it('a chama fica acesa depois da meta de hoje', async () => {
+      const ctx = await setup([-3, -2, -1, 0])
+      renderApp('/', ctx)
+      const el = await screen.findByLabelText(t.streak.label(4))
+      expect(el).toHaveAttribute('data-lit', 'true')
+    })
+
+    it('sem nenhum dia: sem número, sem aviso', async () => {
+      const ctx = await setup([])
+      renderApp('/', ctx)
+      await screen.findByRole('heading', { name: 'Inglês', level: 2 })
+      expect(screen.queryByLabelText(/dias? seguidos?/)).toBeNull()
+      expect(screen.queryByText(t.streak.noticeBroken)).toBeNull()
+      expect(screen.queryByText(/proteç(ão|ões) salva/)).toBeNull()
+    })
+
+    it('aviso de proteção usada', async () => {
+      const ctx = await setup([-8, -7, -6, -5, -4, -3, -2])
+      renderApp('/', ctx)
+      expect(await screen.findByText(t.streak.noticeFrozen(1))).toBeInTheDocument()
+    })
+
+    it('aviso de quebra', async () => {
+      const ctx = await setup([-4, -3])
+      renderApp('/', ctx)
+      expect(await screen.findByText(t.streak.noticeBroken)).toBeInTheDocument()
+    })
+
+    it('o aviso some quando a meta de hoje é cumprida', async () => {
+      const ctx = await setup([-4, -3, 0])
+      renderApp('/', ctx)
+      await screen.findByLabelText(t.streak.label(1))
+      expect(screen.queryByText(t.streak.noticeBroken)).toBeNull()
+    })
   })
 })

@@ -1,4 +1,10 @@
-import { type DeckCounts, getDeckCounts, getTodaySummary, reorderDecks } from '@kioku/data'
+import {
+  type DeckCounts,
+  getDeckCounts,
+  getStreakSummary,
+  getTodaySummary,
+  reorderDecks,
+} from '@kioku/data'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ctx, useLiveData } from '../../data/app-data'
@@ -7,16 +13,22 @@ import { Button, buttonClass } from '../../ui/button'
 import { formatDuration, formatStudyDay } from '../../ui/format'
 import { SortableList } from '../../ui/sortable-list'
 import { type DeckRef, DeleteDeckDialog, RenameDeckDialog } from '../decks/deck-dialogs'
+import { Flame } from '../streak/flame'
+import { StreakNotice } from '../streak/streak-notice'
 
 type DeckDialog = { kind: 'rename'; deck: DeckRef } | { kind: 'delete'; deck: DeckRef } | null
 
 const cardClass = 'rounded-card border border-line bg-surface-raised'
 
 export function TodayPage() {
-  const data = useLiveData(async (c) => ({
-    summary: await getTodaySummary(c),
-    decks: await getDeckCounts(c),
-  }))
+  const data = useLiveData(async (c) => {
+    const [summary, decks, streak] = await Promise.all([
+      getTodaySummary(c),
+      getDeckCounts(c),
+      getStreakSummary(c),
+    ])
+    return { summary, decks, streak }
+  })
   // Editar (ordenar, renomear, apagar) é raro: fora dele a lista fica só com o Estudar.
   const [editing, setEditing] = useState(false)
   const [dialog, setDialog] = useState<DeckDialog>(null)
@@ -30,7 +42,7 @@ export function TodayPage() {
     )
   }
 
-  const { summary, decks } = data
+  const { summary, decks, streak } = data
   const target = Math.max(1, summary.goal.target)
   const pct = summary.goalMet
     ? 100
@@ -92,17 +104,35 @@ export function TodayPage() {
             {formatStudyDay(summary.studyDay)}
           </p>
         </div>
-        {decks.length > 0 ? (
-          <Button
-            size="sm"
-            variant={isEditing ? 'primary' : 'secondary'}
-            aria-pressed={isEditing}
-            onClick={() => setEditing(!isEditing)}
+        <div className="flex items-center gap-3">
+          <div
+            data-lit={streak.goalMetToday}
+            {...(streak.current > 0
+              ? { role: 'img', 'aria-label': t.streak.label(streak.current) }
+              : {})}
+            className="flex items-center gap-1"
           >
-            {isEditing ? t.today.editDone : t.today.edit}
-          </Button>
-        ) : null}
+            <Flame lit={streak.goalMetToday} className="h-6 w-6" />
+            {streak.current > 0 ? (
+              <span className="font-content text-lg font-semibold tabular-nums">
+                {streak.current}
+              </span>
+            ) : null}
+          </div>
+          {decks.length > 0 ? (
+            <Button
+              size="sm"
+              variant={isEditing ? 'primary' : 'secondary'}
+              aria-pressed={isEditing}
+              onClick={() => setEditing(!isEditing)}
+            >
+              {isEditing ? t.today.editDone : t.today.edit}
+            </Button>
+          ) : null}
+        </div>
       </header>
+
+      {streak.notice ? <StreakNotice notice={streak.notice} /> : null}
 
       {decks.length === 0 ? (
         <div className={`flex flex-col items-start gap-3 p-5 ${cardClass}`}>

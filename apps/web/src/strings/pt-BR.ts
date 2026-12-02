@@ -55,6 +55,12 @@ export const t = {
     goalLabel: 'Meta do dia',
     goalMet: 'Meta do dia atingida',
   },
+  streak: {
+    label: (n: number) => `${n} ${n === 1 ? 'dia seguido' : 'dias seguidos'}`,
+    noticeFrozen: (days: number) =>
+      days === 1 ? 'Uma proteção salvou sua sequência' : `${days} proteções salvaram sua sequência`,
+    noticeBroken: 'Sua sequência recomeça hoje',
+  },
   decks: {
     title: 'Baralhos',
     empty: 'Você ainda não tem baralhos. Crie o primeiro para começar a cadastrar notas.',
