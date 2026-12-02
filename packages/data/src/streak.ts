@@ -19,6 +19,8 @@ export interface StreakSummary {
   /** Sequência sem contar hoje (N-1 na celebração). */
   before: number
   goalMetToday: boolean
+  /** Proteções em estoque (já ganhas e ainda não usadas). */
+  freezes: number
   notice: StreakNotice | null
   /** 7 dias terminando hoje (o último é hoje). */
   week: { studyDay: StudyDay; status: WeekDayStatus }[]
@@ -56,5 +58,13 @@ export async function getStreakSummary(ctx: Ctx): Promise<StreakSummary> {
     return { studyDay, status }
   })
 
-  return { studyDay: today, current: state.current, before, goalMetToday, notice, week }
+  return {
+    studyDay: today,
+    current: state.current,
+    before,
+    goalMetToday,
+    freezes: state.freezes,
+    notice,
+    week,
+  }
 }

@@ -78,6 +78,19 @@ describe('getStreakSummary', () => {
     expect(s.notice).toEqual({ kind: 'frozen', days: 2 })
   })
 
+  it('freezes: estoque de proteções em vigor (0 sem nada; 1 após 7 dias; 0 depois de gasta)', async () => {
+    const empty = await setup()
+    expect((await getStreakSummary(empty.ctx)).freezes).toBe(0)
+
+    const earned = await setup()
+    await earned.meet(earned.range(-7, -1))
+    expect((await getStreakSummary(earned.ctx)).freezes).toBe(1)
+
+    const spent = await setup()
+    await spent.meet(spent.range(-8, -2)) // ontem consome a única proteção
+    expect((await getStreakSummary(spent.ctx)).freezes).toBe(0)
+  })
+
   it('ontem perdido sem proteção: notice {kind:"broken"}, current 0', async () => {
     const { ctx, meet } = await setup()
     await meet([-4, -3])

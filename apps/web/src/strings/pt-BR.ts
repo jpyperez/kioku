@@ -60,6 +60,7 @@ export const t = {
     noticeFrozen: (days: number) =>
       days === 1 ? 'Uma proteção salvou sua sequência' : `${days} proteções salvaram sua sequência`,
     noticeBroken: 'Sua sequência recomeça hoje',
+    freezesLabel: (n: number) => `${n} ${n === 1 ? 'proteção' : 'proteções'}`,
     continue: 'Continuar',
     unit: (n: number) => (n === 1 ? 'dia seguido' : 'dias seguidos'),
   },

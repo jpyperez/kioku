@@ -214,6 +214,22 @@ describe('TodayPage', () => {
       expect(el).toHaveAttribute('data-lit', 'true')
     })
 
+    it('mostra as proteções em estoque ao lado da chama', async () => {
+      const ctx = await setup([-7, -6, -5, -4, -3, -2, -1])
+      renderApp('/', ctx)
+      const el = await screen.findByLabelText(t.streak.freezesLabel(1))
+      expect(el).toHaveAttribute('data-empty', 'false')
+      expect(el).toHaveTextContent('1')
+    })
+
+    it('sem proteções: mostra 0 em cinza', async () => {
+      const ctx = await setup([-2, -1])
+      renderApp('/', ctx)
+      const el = await screen.findByLabelText(t.streak.freezesLabel(0))
+      expect(el).toHaveAttribute('data-empty', 'true')
+      expect(el).toHaveTextContent('0')
+    })
+
     it('sem nenhum dia: sem número, sem aviso', async () => {
       const ctx = await setup([])
       renderApp('/', ctx)

@@ -14,6 +14,7 @@ import { formatDuration, formatStudyDay } from '../../ui/format'
 import { SortableList } from '../../ui/sortable-list'
 import { type DeckRef, DeleteDeckDialog, RenameDeckDialog } from '../decks/deck-dialogs'
 import { Flame } from '../streak/flame'
+import { Snowflake } from '../streak/snowflake'
 import { StreakNotice } from '../streak/streak-notice'
 
 type DeckDialog = { kind: 'rename'; deck: DeckRef } | { kind: 'delete'; deck: DeckRef } | null
@@ -118,6 +119,17 @@ export function TodayPage() {
                 {streak.current}
               </span>
             ) : null}
+          </div>
+          <div
+            role="img"
+            aria-label={t.streak.freezesLabel(streak.freezes)}
+            data-empty={streak.freezes === 0}
+            className={`flex items-center gap-1 ${streak.freezes === 0 ? 'text-ink-muted' : 'text-accent'}`}
+          >
+            <Snowflake className="size-5" />
+            <span className="font-content text-lg font-semibold tabular-nums">
+              {streak.freezes}
+            </span>
           </div>
           {decks.length > 0 ? (
             <Button

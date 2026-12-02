@@ -2,6 +2,7 @@ import type { StreakSummary } from '@kioku/data'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../strings/pt-BR'
 import { Flame } from './flame'
+import { Snowflake } from './snowflake'
 
 const ROLL_DELAY_MS = 600
 
@@ -32,22 +33,6 @@ function Check() {
       strokeLinejoin="round"
     >
       <path d="M3.5 8.5l3 3 6-7" />
-    </svg>
-  )
-}
-
-function Snowflake() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 16 16"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-    >
-      <path d="M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5" />
     </svg>
   )
 }
