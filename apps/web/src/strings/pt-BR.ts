@@ -96,6 +96,12 @@ export const t = {
     achievementProgress: (value: number, threshold: number) =>
       `${value.toLocaleString('pt-BR')} / ${threshold.toLocaleString('pt-BR')}`,
     unlocked: 'Conquistada',
+    loadHeading: 'Retenção e carga',
+    retention: (pct: number) => `Você lembrou ${pct}% dos cartões nos últimos 30 dias`,
+    retentionFew: (n: number, min: number) =>
+      `Retenção: poucas revisões ainda (${n} de ${min} necessárias)`,
+    upcoming: (d7: number, d30: number) =>
+      `Já agendados: ${d7} ${d7 === 1 ? 'cartão' : 'cartões'} nos próximos 7 dias · ${d30} nos próximos 30`,
   },
   streak: {
     label: (n: number) => `${n} ${n === 1 ? 'dia seguido' : 'dias seguidos'}`,

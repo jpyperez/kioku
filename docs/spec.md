@@ -257,6 +257,10 @@ Responsável por — e coberto por testes antes do código:
 
 **Entregue:** `foldText`/`matchesQuery` em `@kioku/core`; `listSearchEntries`, `filterSearchEntries` e `listSearchTags` em `@kioku/data`; tela `/busca` (texto sem acento/caixa, filtros de baralho, etiqueta e estado da nota) aberta pela lupa em Baralhos. O filtro roda em memória sobre uma lista carregada de uma vez. Estado vale para a nota (uma nota com um cartão vencido entra em "Vencido"). **Segue aberto:** M4b retenção e carga prevista, M4c otimizador FSRS (no servidor, `@open-spaced-repetition/binding`, sempre FSRS-6), M4d polimento.
 
+### M4b · Retenção e carga prevista — implementado (2026-12-02)
+
+**Entregue:** `computeRetention` e `countUpcoming` em `@kioku/core`; `getProgressSummary` devolve `retention` e `upcoming`; seção "Retenção e carga" na tela Progresso (sem tela nova). Retenção = fração de revisões que não foram "Errei" nos últimos 30 dias de estudo, sem contar a primeira revisão de cada cartão; só aparece com 20 revisões ou mais (`MIN_RETENTION_REVIEWS`). Carga = cartões ativos já agendados (não novos) que vencem em 7 e em 30 dias, atrasados incluídos; não prevê revisões futuras nem cartões novos (a meta diária do usuário limita o dia). Aproximação: o log não guarda o estado anterior do cartão, então passos de aprendizado contam como revisão.
+
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 
 **Concluídas no M1a (2026-12-01):** `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2; validar `rolloverHour` (faixa e inteiro); export CSV com guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`); tags com espaço (regra no parser/export); import CSV com decodificação Windows-1252 (Excel brasileiro).

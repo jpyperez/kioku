@@ -63,4 +63,41 @@ describe('ProgressPage', () => {
     renderApp('/progresso', await setup(offsets))
     expect(await screen.findByRole('img', { name: t.progress.heatmapLabel(13, 1) })).toBeVisible()
   })
+
+  it('retenção e carga: poucos dados mostram o aviso; com dados mostram a porcentagem', async () => {
+    const ctx = await setup([])
+    renderApp('/progresso', ctx)
+    expect(await screen.findByText(t.progress.retentionFew(0, 20))).toBeInTheDocument()
+    expect(screen.getByText(t.progress.upcoming(0, 0))).toBeInTheDocument()
+  })
+
+  it('mostra a retenção quando há revisões suficientes e a carga já agendada', async () => {
+    const ctx = await setup([])
+    const row = (i: number, n: 'a' | 'b', rating: 1 | 3, day: string) => ({
+      id: `${n}${i}`,
+      userId: LOCAL_USER_ID,
+      cardId: `c${i}`,
+      rating,
+      reviewedAt: Date.UTC(2026, 0, n === 'a' ? 2 : 5, 12),
+      durationMs: 1000,
+      studyDay: day,
+    })
+    const ids = Array.from({ length: 20 }, (_, i) => i)
+    await ctx.db.reviewLogs.bulkAdd(
+      ids.flatMap((i) => [row(i, 'a', 3, '2026-01-02'), row(i, 'b', i < 5 ? 1 : 3, '2026-01-05')]),
+    )
+    await ctx.db.cardState.add({
+      id: 'x',
+      noteId: 'n',
+      deckId: 'd',
+      ordinal: 0,
+      memory: {} as never,
+      due: ctx.now() + 86_400_000,
+      isNew: false,
+      active: true,
+    })
+    renderApp('/progresso', ctx)
+    expect(await screen.findByText(t.progress.retention(75))).toBeInTheDocument()
+    expect(screen.getByText(t.progress.upcoming(1, 1))).toBeInTheDocument()
+  })
 })

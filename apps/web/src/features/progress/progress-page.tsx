@@ -1,3 +1,4 @@
+import { MIN_RETENTION_REVIEWS } from '@kioku/core'
 import { getProgressSummary, type ProgressAchievement, type ProgressDay } from '@kioku/data'
 import { useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
@@ -118,6 +119,18 @@ export function ProgressPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className={`flex flex-col gap-1 p-3 ${cardClass}`}>
+        <h2 className="font-content text-base font-semibold">{t.progress.loadHeading}</h2>
+        <p>
+          {data.retention.rate === null
+            ? t.progress.retentionFew(data.retention.reviews, MIN_RETENTION_REVIEWS)
+            : t.progress.retention(Math.round(data.retention.rate * 100))}
+        </p>
+        <p className="text-ink-muted">
+          {t.progress.upcoming(data.upcoming.next7, data.upcoming.next30)}
+        </p>
       </section>
 
       <section className="flex flex-col gap-2">
