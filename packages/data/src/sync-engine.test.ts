@@ -112,6 +112,53 @@ describe('syncOnce', () => {
     expect((await getSyncState(ctx)).pending).toBe(0)
   })
 
+  it('too_large divide o lote ao meio até caber, sem perda nem duplicata', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.reviewLogs.bulkPut(
+      Array.from({ length: 10 }, (_, i) => ({
+        id: `log-${i}`,
+        userId: 'local',
+        cardId: 'c',
+        rating: 3 as const,
+        reviewedAt: i,
+        durationMs: 1,
+        studyDay: '2026-01-05',
+      })),
+    )
+    const sizes: number[] = []
+    const realSync = server.sync.bind(server)
+    server.sync = async (req) => {
+      const n = req.changes.reviewLogs.length
+      sizes.push(n)
+      if (n > 3) throw new SyncError('too_large')
+      return realSync(req)
+    }
+    const res = await syncOnce(ctx, server, { batchSize: 8 })
+    // 8 → 4 → 2 recusados/aceito; o lote menor vale até o fim do ciclo.
+    expect(sizes).toEqual([8, 4, 2, 2, 2, 2, 2])
+    expect(res.pushed).toBe(10)
+    expect(server.reviewLogs.size).toBe(10)
+    expect(server.duplicates).toBe(0)
+    expect((await getSyncState(ctx)).pending).toBe(0)
+  })
+
+  it('too_large com lote de 1 registro vira server, sem laço infinito e sem perder a fila', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await seedNote(ctx)
+    let calls = 0
+    server.sync = async () => {
+      calls += 1
+      throw new SyncError('too_large')
+    }
+    const err = await syncOnce(ctx, server, { batchSize: 4 }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(SyncError)
+    expect((err as SyncError).code).toBe('server')
+    expect(calls).toBe(3) // 4 → 2 → 1
+    expect((await getSyncState(ctx)).pending).toBe(2)
+  })
+
   it('edição durante o voo continua na fila e sobe no sync seguinte', async () => {
     const ctx = createTestCtx()
     const server = new FakeServer()

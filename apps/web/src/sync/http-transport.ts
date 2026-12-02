@@ -6,7 +6,7 @@ const SYNC_TIMEOUT_MS = 30_000
 /**
  * Pedido com tempo limite. `AbortSignal.timeout` não existe em Safari antigo, por isso o
  * `AbortController` + `setTimeout`. O relógio cobre também a leitura do corpo.
- * Falha de rede ou estouro do tempo → `network`; 401 → `unauthorized`; outro status fora de 2xx
+ * Falha de rede ou estouro do tempo → `network`; 401 → `unauthorized`; 413 → `too_large`; outro status fora de 2xx
  * ou corpo ilegível → `server`. Nunca põe URL, corpo ou pilha na mensagem do erro.
  */
 async function request<T>(
@@ -25,6 +25,8 @@ async function request<T>(
       throw new SyncError('network')
     }
     if (res.status === 401) throw new SyncError('unauthorized')
+    // Lote acima do limite de corpo da API: o motor de sync divide o lote e tenta de novo.
+    if (res.status === 413) throw new SyncError('too_large')
     if (!res.ok) throw new SyncError('server')
     try {
       return (await res.json()) as T

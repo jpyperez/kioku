@@ -3,6 +3,7 @@ import {
   getSyncState,
   observe,
   SyncError,
+  type SyncErrorCode,
   type SyncTransport,
   syncOnce,
 } from '@kioku/data'
@@ -84,11 +85,7 @@ export function startSyncRunner(
       const ran = await runLocked()
       if (!ran) next = before === 'syncing' ? 'idle' : before
     } catch (e) {
-      const code = e instanceof SyncError ? e.code : 'server'
-      if (code === 'network') next = 'offline'
-      else if (code === 'unauthorized') next = 'unauthorized'
-      else if (code === 'account_mismatch') next = 'mismatch'
-      else next = 'error'
+      next = stateFor(e instanceof SyncError ? e.code : 'server')
       if (next === 'unauthorized' || next === 'mismatch') halted = true
     } finally {
       inFlight = false
@@ -133,5 +130,25 @@ export function startSyncRunner(
         listeners.delete(fn)
       }
     },
+  }
+}
+
+/** Estado publicado para cada código de erro; `switch` exaustivo para códigos novos não passarem. */
+function stateFor(code: SyncErrorCode): SyncStatus['state'] {
+  switch (code) {
+    case 'network':
+      return 'offline'
+    case 'unauthorized':
+      return 'unauthorized'
+    case 'account_mismatch':
+      return 'mismatch'
+    // too_large só escapa do motor se a recuperação falhar; fica como erro comum.
+    case 'server':
+    case 'too_large':
+      return 'error'
+    default: {
+      const never: never = code
+      return never
+    }
   }
 }

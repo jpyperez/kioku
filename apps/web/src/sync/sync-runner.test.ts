@@ -265,6 +265,13 @@ describe('startSyncRunner', () => {
     await until(() => w.last().state === 'idle' && w.last().lastSyncAt !== null)
   })
 
+  it('too_large que escapa do motor publica error', async () => {
+    const ctx = makeTestCtx()
+    const runner = start(ctx, failing(new SyncError('too_large')))
+    const w = watch(runner)
+    await until(() => w.last().state === 'error')
+  })
+
   it('subscribe entrega o estado atual e permite cancelar', async () => {
     const ctx = makeTestCtx()
     const { transport, calls } = okTransport()

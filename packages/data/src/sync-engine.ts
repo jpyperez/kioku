@@ -8,7 +8,8 @@ export interface SyncTransport {
   sync(req: SyncRequest): Promise<SyncResponse>
 }
 
-export type SyncErrorCode = 'unauthorized' | 'network' | 'account_mismatch' | 'server'
+/** `too_large`: o servidor recusou o corpo do pedido (HTTP 413); o ciclo tenta lotes menores. */
+export type SyncErrorCode = 'unauthorized' | 'network' | 'account_mismatch' | 'server' | 'too_large'
 
 export class SyncError extends Error {
   readonly code: SyncErrorCode
@@ -71,10 +72,22 @@ async function run(
   let pushed = 0
   let pulled = 0
   let hasMore = false
+  let limit = batchSize
   do {
-    const { changes, sent } = await collectPush(ctx, batchSize)
+    const { changes, sent } = await collectPush(ctx, limit)
     const { cursor } = await getSyncState(ctx)
-    const res = await transport.sync({ cursor, changes })
+    let res: SyncResponse
+    try {
+      res = await transport.sync({ cursor, changes })
+    } catch (e) {
+      // Corpo grande demais: nada foi aplicado nem confirmado; repete o ciclo com metade do lote,
+      // que vale até o fim deste `syncOnce`. Um registro sozinho que não cabe não tem saída.
+      if (!(e instanceof SyncError) || e.code !== 'too_large') throw e
+      if (limit <= 1) throw new SyncError('server', 'registro maior que o limite do servidor')
+      limit = Math.max(1, Math.floor(limit / 2))
+      hasMore = true
+      continue
+    }
     if (res.accountId !== me) throw new SyncError('account_mismatch')
     pulled += (await applyPull(ctx, res)).changed
     await ackOutbox(ctx, sent)

@@ -59,6 +59,11 @@ describe('createHttpTransport', () => {
     )
   })
 
+  it('413 (corpo acima do limite da API) vira too_large', async () => {
+    const f = async () => json({ error: 'payload_too_large' }, 413)
+    expect(await codeOf(createHttpTransport(f as never).sync(req))).toBe('too_large')
+  })
+
   it('corpo inválido em 200 vira server', async () => {
     const f = async () => new Response('<html>', { status: 200 })
     expect(await codeOf(createHttpTransport(f as never).me())).toBe('server')
