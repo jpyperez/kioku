@@ -67,7 +67,7 @@ describe('rota do cron da otimização FSRS', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('sonda: falha do binding vira ok:false com 500, sem vazar a mensagem', async () => {
+  it('sonda: falha do binding vira ok:false com 500, com mensagem e runtime', async () => {
     const bad = {
       cronSecret: 'segredo-cron',
       optimize: (async () => {
@@ -81,6 +81,8 @@ describe('rota do cron da otimização FSRS', () => {
     expect(res.status).toBe(500)
     const text = JSON.stringify(await res.json())
     expect(text).toContain('"ok":false')
-    expect(text).not.toContain('caminho-secreto')
+    // A sonda é protegida por segredo e não toca em dados: devolve a mensagem para diagnóstico.
+    expect(text).toContain('caminho-secreto')
+    expect(JSON.parse(text)).toMatchObject({ node: process.version, platform: expect.any(String) })
   })
 })

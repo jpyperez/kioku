@@ -49,7 +49,17 @@ export function fsrsRunRoute(db: Db, fsrs: AppDeps['fsrs']): Hono {
       })
     } catch (err) {
       console.error('fsrs probe failed', errorTag(err))
-      return c.json({ ok: false, error: errorTag(err), ms: Date.now() - t0 }, 500)
+      return c.json(
+        {
+          ok: false,
+          error: errorTag(err),
+          message: err instanceof Error ? err.message.slice(0, 500) : String(err).slice(0, 500),
+          node: process.version,
+          platform: `${process.platform}-${process.arch}`,
+          ms: Date.now() - t0,
+        },
+        500,
+      )
     }
   })
   return app
