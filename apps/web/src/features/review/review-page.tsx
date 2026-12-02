@@ -107,13 +107,10 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
           >
             {/* my-auto centraliza e, se o conteúdo transbordar, o topo continua acessível ao rolar. */}
             <div className="my-auto flex flex-col gap-4">
-              <span className="sr-only">
-                {t.review.cardAnnounce(state.index + 1, state.total)}
-                {state.card.lastRating
-                  ? `. ${t.review.lastTime(t.review.grades[state.card.lastRating])}`
-                  : ''}
-              </span>
-              {state.card.lastRating ? <LastRatingBadge rating={state.card.lastRating} /> : null}
+              <span className="sr-only">{t.review.cardAnnounce(state.index + 1, state.total)}</span>
+              {state.card.previousRating ? (
+                <LastRatingBadge rating={state.card.previousRating} />
+              ) : null}
               <RichText
                 source={state.card.front}
                 className={`${cardTextClass(cardTextSize(state.card.front))} ${state.status === 'answered' ? 'opacity-60' : ''}`.trim()}

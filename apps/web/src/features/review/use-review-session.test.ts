@@ -137,3 +137,42 @@ describe('useReviewSession', () => {
     expect(result.current.state).toMatchObject({ total: 1, card: { front: 'f0' } })
   })
 })
+
+describe('useReviewSession · resposta anterior da rodada', () => {
+  async function ratedFirst(rating: 1 | 2 | 3 | 4) {
+    const { ctx } = await seed(2)
+    const hook = renderHook(() => useReviewSession(undefined, () => ctx.now()))
+    await waitFor(() => expect(hook.result.current.state.status).toBe('asking'))
+    const first = hook.result.current.state
+    await act(async () => hook.result.current.reveal())
+    await waitFor(() => expect(hook.result.current.state.status).toBe('answered'))
+    await act(async () => hook.result.current.rate(rating))
+    await waitFor(() => {
+      const s = hook.result.current.state
+      expect(s.status === 'asking' && s.index === 1).toBe(true)
+    })
+    return { first, second: hook.result.current.state, hook }
+  }
+
+  it('o primeiro cartão não tem resposta anterior; o segundo traz a nota dada ao primeiro', async () => {
+    const { first, second } = await ratedFirst(1)
+    if (first.status !== 'asking' || second.status !== 'asking') throw new Error('esperava asking')
+    expect(first.card.previousRating).toBeUndefined()
+    expect(second.card.previousRating).toBe(1)
+  })
+
+  it('a nota anterior segue a última resposta, não o histórico da nota', async () => {
+    const { second } = await ratedFirst(4)
+    if (second.status !== 'asking') throw new Error('esperava asking')
+    expect(second.card.previousRating).toBe(4)
+  })
+
+  it('mantém a nota anterior depois de revelar a resposta do segundo cartão', async () => {
+    const { hook } = await ratedFirst(2)
+    await act(async () => hook.result.current.reveal())
+    await waitFor(() => expect(hook.result.current.state.status).toBe('answered'))
+    const s = hook.result.current.state
+    if (s.status !== 'answered') throw new Error('esperava answered')
+    expect(s.card.previousRating).toBe(2)
+  })
+})

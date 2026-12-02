@@ -16,7 +16,8 @@ export interface CardView {
   back: string
   deckId: string
   isNew: boolean
-  lastRating?: Rating | undefined
+  /** Nota que o usuário acabou de dar ao cartão anterior desta rodada (só retorno visual). */
+  previousRating?: Rating | undefined
 }
 
 export type SessionState =
@@ -51,6 +52,7 @@ export function useReviewSession(
   const shownAt = useRef(0)
   const stats = useRef({ reviewed: 0, totalMs: 0, goalMetNow: false })
   const busy = useRef(false)
+  const previousRating = useRef<Rating | undefined>(undefined)
   const nowRef = useRef(nowMs)
   nowRef.current = nowMs
   const stateRef = useRef(state)
@@ -67,7 +69,7 @@ export function useReviewSession(
           status: 'asking',
           index: i,
           total: queue.current.length,
-          card: { cardId: item.cardId, ...v },
+          card: { cardId: item.cardId, ...v, previousRating: previousRating.current },
         })
         return
       } catch (e) {
@@ -81,6 +83,7 @@ export function useReviewSession(
   useEffect(() => {
     let cancelled = false
     stats.current = { reviewed: 0, totalMs: 0, goalMetNow: false }
+    previousRating.current = undefined
     setState({ status: 'loading' })
     void (async () => {
       const q = await getQueue(ctx, { ...(deckId === undefined ? {} : { deckId }), more })
@@ -130,6 +133,7 @@ export function useReviewSession(
         try {
           const { dayMark } = await reviewCard(ctx, s.card.cardId, rating, durationMs)
           stats.current.reviewed += 1
+          previousRating.current = rating
           stats.current.totalMs += durationMs
           if (dayMark !== null) stats.current.goalMetNow = true
         } catch (e) {

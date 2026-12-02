@@ -169,42 +169,39 @@ describe('ReviewPage · cartão que transborda', () => {
   })
 })
 
-describe('ReviewPage · selo da última resposta', () => {
-  async function renderCard(rating?: 1 | 2 | 3 | 4) {
+describe('ReviewPage · selo da resposta anterior', () => {
+  async function twoCards() {
     const ctx = makeTestCtx()
     const deck = await createDeck(ctx, 'Hiragana')
-    const note = await createNote(ctx, {
-      deckId: deck.id,
-      type: 'basico',
-      front: 'ぽ',
-      back: 'po',
-      tags: [],
-    })
-    if (rating) {
-      await ctx.db.reviewLogs.add({
-        id: 'log-1',
-        userId: 'local',
-        cardId: `${note.id}:0`,
-        rating,
-        reviewedAt: ctx.now(),
-        durationMs: 1000,
-        studyDay: '2026-01-01',
-      })
+    for (const front of ['あ', 'い']) {
+      await createNote(ctx, { deckId: deck.id, type: 'basico', front, back: 'x', tags: [] })
+      ctx.advance(1000)
     }
-    renderApp('/revisao', ctx)
-    await screen.findByText('ぽ')
+    const view = renderApp('/revisao', ctx)
+    return { user: userEvent.setup(), ...view }
   }
 
-  it('cartão já respondido antes mostra o selo e o anuncia para leitor de tela', async () => {
-    await renderCard(1)
-    expect(screen.getByTestId('last-rating-badge')).toHaveAttribute('data-rating', '1')
-    expect(document.querySelector('.review-card .sr-only')?.textContent).toContain(
-      t.review.lastTime(t.review.grades[1]),
-    )
+  it('o primeiro cartão da rodada não mostra selo', async () => {
+    await twoCards()
+    await screen.findByText('あ')
+    expect(screen.queryByTestId('last-rating-badge')).toBeNull()
   })
 
-  it('cartão novo não mostra selo', async () => {
-    await renderCard()
-    expect(screen.queryByTestId('last-rating-badge')).toBeNull()
+  it('depois de dar uma nota, o cartão seguinte mostra o selo daquela nota', async () => {
+    const { user } = await twoCards()
+    await screen.findByText('あ')
+    await user.click(screen.getByRole('button', { name: t.review.show }))
+    await user.click(await screen.findByRole('button', { name: new RegExp(t.review.grades[1]) }))
+    await screen.findByText('い')
+    expect(screen.getByTestId('last-rating-badge')).toHaveAttribute('data-rating', '1')
+  })
+
+  it('o selo é só visual: fica escondido dos leitores de tela', async () => {
+    const { user } = await twoCards()
+    await screen.findByText('あ')
+    await user.click(screen.getByRole('button', { name: t.review.show }))
+    await user.click(await screen.findByRole('button', { name: new RegExp(t.review.grades[3]) }))
+    await screen.findByText('い')
+    expect(screen.getByTestId('last-rating-badge')).toHaveAttribute('aria-hidden', 'true')
   })
 })

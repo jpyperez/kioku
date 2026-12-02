@@ -12,8 +12,9 @@ const BY_RATING = {
 } as const
 
 /**
- * Lembrete da nota dada a este cartão da última vez: aparece ~2 s e some sozinho, antes mesmo de
- * revelar a resposta. Só visual (a informação vai no texto escondido do cartão).
+ * Retorno visual da nota que você acabou de dar ao cartão anterior: aparece ~2 s no cartão seguinte
+ * e some sozinho, mesmo antes de revelar. Só visual; não mostra o histórico da nota, para ninguém
+ * tentar "acertar" em vez de dizer honestamente se sabe.
  */
 export function LastRatingBadge({ rating }: { rating: Rating }) {
   const [visible, setVisible] = useState(true)
