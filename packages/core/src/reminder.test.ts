@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { REMINDER_WINDOW_MS, reminderDue } from './reminder'
+import { REMINDER_WINDOW_MS, reminderDue, reminderMatch } from './reminder'
 
 describe('reminderDue', () => {
   it('dispara quando HH:MM local cai na janela', () => {
     expect(reminderDue('09:00', 'America/Sao_Paulo', Date.UTC(2026, 5, 10, 12, 10))).toBe(true)
   })
 
+  it('janela padrão é de 30 min', () => {
+    expect(REMINDER_WINDOW_MS).toBe(1_800_000)
+  })
+
   it('não dispara fora da janela', () => {
-    expect(reminderDue('09:00', 'America/Sao_Paulo', Date.UTC(2026, 5, 10, 12, 20))).toBe(false)
+    expect(reminderDue('09:00', 'America/Sao_Paulo', Date.UTC(2026, 5, 10, 12, 20))).toBe(true)
+    expect(reminderDue('09:00', 'America/Sao_Paulo', Date.UTC(2026, 5, 10, 12, 31))).toBe(false)
   })
 
   it('fuso :30', () => {
@@ -43,7 +48,10 @@ describe('reminderDue', () => {
   it('now fora de minuto inteiro conta o minuto corrente', () => {
     const now = Date.UTC(2026, 5, 10, 12, 10, 30)
     expect(reminderDue('09:10', 'America/Sao_Paulo', now)).toBe(true)
-    expect(reminderDue('09:00', 'America/Sao_Paulo', Date.UTC(2026, 5, 10, 12, 15, 30))).toBe(false)
+    expect(reminderDue('09:00', 'America/Sao_Paulo', Date.UTC(2026, 5, 10, 12, 30, 30))).toBe(false)
+    expect(
+      reminderDue('09:00', 'America/Sao_Paulo', Date.UTC(2026, 5, 10, 12, 15, 30), 900_000),
+    ).toBe(false)
   })
 
   it('fim do horário de verão: hora repetida dispara nas duas ocorrências', () => {
@@ -63,5 +71,28 @@ describe('reminderDue', () => {
 
   it('fuso inválido devolve false em vez de lançar', () => {
     expect(reminderDue('09:00', 'Nao/Existe', Date.UTC(2026, 5, 10, 12, 0))).toBe(false)
+  })
+})
+
+describe('reminderMatch', () => {
+  it('devolve o minuto alinhado do instante que bateu', () => {
+    const at = Date.UTC(2026, 5, 10, 12, 0)
+    expect(reminderMatch('12:00', 'UTC', at + 20 * 60_000 + 30_000)).toBe(at)
+    expect(reminderMatch('12:00', 'UTC', at)).toBe(at)
+  })
+
+  it('null fora da janela, sem horário ou com fuso inválido', () => {
+    const at = Date.UTC(2026, 5, 10, 12, 0)
+    expect(reminderMatch('12:00', 'UTC', at + REMINDER_WINDOW_MS)).toBeNull()
+    expect(reminderMatch(null, 'UTC', at)).toBeNull()
+    expect(reminderMatch('12:00', 'Nao/Existe', at)).toBeNull()
+  })
+
+  it('na hora repetida do DST devolve a ocorrência mais recente', () => {
+    // 01:30 EDT = 05:30Z; 01:30 EST = 06:30Z (2026-11-01). Janela de 2 h pega as duas.
+    const now = Date.UTC(2026, 10, 1, 6, 35)
+    expect(reminderMatch('01:30', 'America/New_York', now, 7_200_000)).toBe(
+      Date.UTC(2026, 10, 1, 6, 30),
+    )
   })
 })

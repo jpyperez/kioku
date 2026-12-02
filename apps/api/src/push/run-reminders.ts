@@ -1,4 +1,4 @@
-import { reminderDue, toStudyDay } from '@kioku/core'
+import { reminderMatch, toStudyDay } from '@kioku/core'
 import { eq, inArray, isNotNull } from 'drizzle-orm'
 import type { Db } from '../db/client'
 import { dayMarks, pushSubscriptions, settings } from '../db/schema'
@@ -11,7 +11,7 @@ const PAYLOAD = JSON.stringify({
 })
 
 /**
- * Envia o lembrete diário aos usuários cuja hora chegou e que ainda não bateram a meta do dia.
+ * Envia o lembrete diário aos usuários cuja hora caiu nos últimos 30 min e que ainda não bateram a meta do dia.
  * A deduplicação (cron a cada poucos minutos, hora repetida do DST) é `lastSentStudyDay`.
  * `skipped` conta as assinaturas não enviadas por meta já batida ou lembrete já enviado no dia.
  */
@@ -23,9 +23,14 @@ export async function runReminders(
   const result = { sent: 0, removed: 0, skipped: 0 }
 
   const rows = await db.select().from(settings).where(isNotNull(settings.reminderAt))
-  const due = rows
-    .filter((s) => reminderDue(s.reminderAt, s.timezone, now))
-    .map((s) => ({ userId: s.userId, day: toStudyDay(now, s.timezone, s.dayRolloverHour) }))
+  // O dia de estudo vem do minuto que casou com o horário, não de `now`: com um run atrasado
+  // ou rollover > 0 os dois podem cair em dias de estudo diferentes.
+  const due = rows.flatMap((s) => {
+    const match = reminderMatch(s.reminderAt, s.timezone, now)
+    return match === null
+      ? []
+      : [{ userId: s.userId, day: toStudyDay(match, s.timezone, s.dayRolloverHour) }]
+  })
   if (due.length === 0) return result
 
   const userIds = due.map((d) => d.userId)

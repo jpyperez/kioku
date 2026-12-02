@@ -161,4 +161,43 @@ describe('runReminders', () => {
     expect(calls).toHaveLength(0)
     expect(r).toEqual({ sent: 0, removed: 0, skipped: 0 })
   })
+
+  it('rollover 4h, lembrete 03:50, run às 04:00: usa o dia do minuto casado e o DayMark dele bloqueia', async () => {
+    const { db } = await createTestApp()
+    await addUser(db, 'u1', { reminderAt: '03:50', rollover: 4 })
+    await addMark(db, 'u1', '2026-06-09')
+    const { send, calls } = fakeSender()
+    const r = await runReminders(db, Date.UTC(2026, 5, 10, 4, 0, 0), send)
+    expect(calls).toHaveLength(0)
+    expect(r.skipped).toBe(1)
+  })
+
+  it('rollover 4h, lembrete 03:50, run às 04:00 sem DayMark: envia e carimba o dia anterior', async () => {
+    const { db } = await createTestApp()
+    await addUser(db, 'u1', { reminderAt: '03:50', rollover: 4 })
+    const { send, calls } = fakeSender()
+    await runReminders(db, Date.UTC(2026, 5, 10, 4, 0, 0), send)
+    expect(calls).toHaveLength(1)
+    const [row] = await db.select().from(pushSubscriptions)
+    expect(row?.lastSentStudyDay).toBe('2026-06-09')
+  })
+
+  it('run atrasado (20 min) ainda envia e dois runs seguidos enviam uma vez só', async () => {
+    const { db } = await createTestApp()
+    await addUser(db, 'u1')
+    const { send, calls } = fakeSender()
+    const first = await runReminders(db, NOW + 20 * 60_000, send)
+    const second = await runReminders(db, NOW + 29 * 60_000, send)
+    expect(first.sent).toBe(1)
+    expect(second).toEqual({ sent: 0, removed: 0, skipped: 1 })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('run 31 min depois do horário não casa mais', async () => {
+    const { db } = await createTestApp()
+    await addUser(db, 'u1')
+    const { send, calls } = fakeSender()
+    await runReminders(db, NOW + 31 * 60_000, send)
+    expect(calls).toHaveLength(0)
+  })
 })
