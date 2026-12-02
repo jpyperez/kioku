@@ -21,7 +21,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      # Mesmo empacotamento que a Vercel roda (script vercel-build): falha se dev.ts entrar.
+      # Mesmo empacotamento que o serviço `api` da Vercel roda: falha se dev.ts entrar.
       - run: pnpm vercel-build
 
   e2e:

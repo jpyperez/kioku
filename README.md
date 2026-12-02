@@ -21,7 +21,7 @@ Monorepo pnpm.
 - `packages/data` (`@kioku/data`): camada de dados offline (Dexie): baralhos, notas, fila, revisão, resumo, CSV e backup.
 - `apps/web` (`@kioku/web`): PWA (Vite + React). Veja [apps/web/README.md](apps/web/README.md).
 - `apps/api` (`@kioku/api`): API Hono (Better Auth com Google, convites, sincronização) com Drizzle no Neon. `src/server.ts` é a montagem de produção; `src/dev.ts` é um servidor local com autenticação falsa, só para desenvolvimento.
-- `api/index.mjs`: a função da Vercel; reexporta o bundle `apps/api/dist/server.mjs`.
+- `apps/api/vercel-entry.mjs`: entrada da função do serviço `api` na Vercel; reexporta o bundle `apps/api/dist/server.mjs`.
 
 ## Comandos
 
@@ -41,14 +41,15 @@ pnpm --filter @kioku/api db:migrate  # aplica as migrações no banco de DATABAS
 
 ## Deploy (Vercel + Neon)
 
-Produção em `https://kioku.hyoou.dev`: o PWA estático e a API como uma função Node da Vercel na mesma origem. Só `main` publica; não há previews por PR nem banco de preview. A configuração está em [vercel.json](vercel.json):
+Produção em `https://kioku.hyoou.dev`: um só projeto da Vercel com dois *services* na mesma origem, o PWA estático (`web`) e a API Hono como função Node (`api`). Só `main` publica; não há previews por PR nem banco de preview. A configuração está em [vercel.json](vercel.json):
 
-- instalação `pnpm install --frozen-lockfile`;
-- build `pnpm --filter @kioku/api db:migrate && pnpm --filter @kioku/api build && pnpm --filter @kioku/web build`: as migrações rodam no banco de produção antes de publicar (um erro nelas derruba o deploy), depois o esbuild gera `apps/api/dist/server.mjs` (um só arquivo ESM, importado pela função `api/index.mjs`) e por fim o PWA;
-- o script `vercel-build` da raiz (`pnpm --filter @kioku/api build`) continua existindo, mas o bundle da API não depende dele: o `buildCommand` acima já o gera, mesmo que a Vercel não rode o `vercel-build` por dar precedência ao `buildCommand`;
+- serviço `api` (raiz `apps/api`, framework `hono`, entrada `vercel-entry.mjs`, `maxDuration` 30 s): build `pnpm db:migrate && pnpm build`. As migrações rodam no banco de produção antes de publicar (um erro nelas derruba o deploy) e depois o esbuild gera `dist/server.mjs` (um só arquivo ESM, importado por `vercel-entry.mjs`);
+- serviço `web` (raiz `apps/web`, framework `vite`, saída `dist`): build `pnpm build`. Dentro dele, o que não é arquivo cai no SPA (`index.html`), menos `/assets/*`: um asset com hash antigo responde 404 em vez de HTML. `sw.js` sai com `Cache-Control: no-cache`;
+- roteamento público (rewrites do topo): `/api` e `/api/*` vão para `api`, que recebe o caminho original (o Hono monta as rotas em `/api`); todo o resto vai para `web`. Não há bindings: o navegador chama `/api/*` na mesma origem e nenhum serviço chama o outro;
+- instalação `pnpm install --frozen-lockfile` nos dois serviços;
+- o script `vercel-build` da raiz (`pnpm --filter @kioku/api build`) só existe para o CI conferir o bundle; a Vercel não o usa;
 - região `lhr1` (Londres), a mesma do banco;
-- `/api/*` vai para a função; o resto que não é arquivo cai no SPA (`index.html`), menos `/assets/*`: um asset com hash antigo responde 404 em vez de HTML. `sw.js` sai com `Cache-Control: no-cache`;
-- só `main` publica: o `ignoreCommand` pula qualquer outro branch e também deploys sem metadados do git (por exemplo `vercel --prod` pela CLI, em que `VERCEL_GIT_COMMIT_REF` vem vazio).
+- só `main` publica: o `ignoreCommand` de cada serviço pula qualquer outro branch e também deploys sem metadados do git (por exemplo `vercel --prod` pela CLI, em que `VERCEL_GIT_COMMIT_REF` vem vazio).
 
 ### Variáveis de ambiente
 

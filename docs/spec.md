@@ -206,7 +206,7 @@ Responsável por — e coberto por testes antes do código:
 - O servidor sabe se a meta foi cumprida verificando se existe `DayMark` do dia (não precisa de FSRS no servidor). Depende de o `DayMark` estar sincronizado; se o aparelho estiver offline, pode haver lembrete "falso positivo" (aceitável).
 
 ## 11. Infraestrutura e deploy (Q37, Q40)
-- **Vercel**: web estático + Hono como função Node na região **`lhr1`** (Londres), mesma origem `kioku.hyoou.dev` (`/api/*` via rewrites; o resto cai no SPA). Configuração em `vercel.json`.
+- **Vercel**: um projeto com dois *services*, `web` (estático) e `api` (Hono como função Node), na região **`lhr1`** (Londres), mesma origem `kioku.hyoou.dev` (`/api/*` vai para `api` via rewrites; o resto para `web`, que cai no SPA). Configuração em `vercel.json`.
 - **Só produção:** deploy apenas a partir de `main` (`ignoreCommand`); **sem previews por PR**.
 - **DNS:** `hyoou.dev` está no **Cloudflare** → CNAME `kioku` → `cname.vercel-dns.com`, **proxy desligado** (DNS only).
 - **Neon**: um único banco de **produção** em Londres (`aws-eu-west-2`, mesma região da função), connection string com `-pooler`; Neon Auth e Data API desligados. Migrações (Drizzle) rodam no build, antes de publicar.
@@ -224,7 +224,7 @@ Responsável por — e coberto por testes antes do código:
 
 ### M2 · Contas e sync — implementado, aguardando deploy (2026-12-02)
 
-**Entregue no código:** API Hono (`apps/api`) com Drizzle/Neon, Better Auth com Google, convites (admin), sincronização push/pull com LWW canônico, sync automático e painel de conta no web, teste de convergência entre dois aparelhos, configuração da Vercel (`vercel.json`, `api/index.mjs`, bundle `apps/api/dist/server.mjs`) e documentação de deploy.
+**Entregue no código:** API Hono (`apps/api`) com Drizzle/Neon, Better Auth com Google, convites (admin), sincronização push/pull com LWW canônico, sync automático e painel de conta no web, teste de convergência entre dois aparelhos, configuração da Vercel (`vercel.json` com services, `apps/api/vercel-entry.mjs`, bundle `apps/api/dist/server.mjs`) e documentação de deploy.
 
 **Falta (manual, pelo usuário):**
 - Configurar Neon, Google OAuth, projeto Vercel com as variáveis e o domínio/CNAME (passos no README, "Deploy").
