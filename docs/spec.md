@@ -202,7 +202,7 @@ Responsável por — e coberto por testes antes do código:
 
 ## 10. Notificações push (Q42)
 - Web Push padrão com chaves **VAPID** (sem Firebase).
-- **Vercel Schedule a cada 15 min** (`*/15 * * * *` → `GET /api/push/run`, autenticado por `CRON_SECRET`): seleciona usuários cujo horário de lembrete (no fuso deles) caiu nesta hora e que não cumpriram a meta; envia push; remove assinaturas expiradas (404/410). A deduplicação por dia de estudo é `lastSentStudyDay` na assinatura.
+- **Vercel Schedule a cada 15 min** (`*/15 * * * *` → `GET /api/push/run`, autenticado por `CRON_SECRET`): seleciona usuários cujo horário de lembrete (no fuso deles) caiu nos últimos 30 min (o run é a cada 15 min, então uma execução atrasada ou perdida não pula o dia) e que não cumpriram a meta; envia push; remove assinaturas expiradas (404/410). O dia de estudo vem do minuto que casou com o horário (não do instante do run). A deduplicação por dia de estudo é `lastSentStudyDay` na assinatura.
 - **Por que Schedule e não Cron:** no plano Hobby os Cron Jobs legados só rodam uma vez por dia, e o lembrete precisa de granularidade fina (cada usuário escolhe a hora). Os Schedules aceitam no mínimo 15 min e a cota é de 5.000 execuções/mês; a cada 15 min são ≈ 2.900/mês (96 × 30), dentro do limite.
 - O servidor sabe se a meta foi cumprida verificando se existe `DayMark` do dia (não precisa de FSRS no servidor). Depende de o `DayMark` estar sincronizado; se o aparelho estiver offline, pode haver lembrete "falso positivo" (aceitável).
 
@@ -239,6 +239,15 @@ Responsável por — e coberto por testes antes do código:
 **Entregue:** `getStreakSummary` em `@kioku/data` (sequência, aviso e semana), chama + número e avisos (proteção usada / sequência recomeça) na tela Hoje, passo de celebração da sequência no fim da sessão (botão "Continuar" quando a meta do dia fecha) e teste e2e que atravessa a celebração.
 
 **Falta:** calendário/heatmap, conquistas, meta e lembrete nos Ajustes, M3b (Web Push + cron). Revisão final (2026-12-02): resolvidos a troca link→botão no fim da sessão (a celebração só espera os dados quando a meta não fechou agora), o foco após "Continuar" (título acessível focado) e a verificação visual no navegador (claro/escuro, 375px e desktop, movimento reduzido; contraste do ícone congelado, do contorno tracejado e dos anéis vazios ≥ 3:1). Ainda em aberto: letras repetidas na tira de dias, `t.streak.unit`/`label` duplicados, teste de UI para `noticeFrozen(n>1)` e erro de carga no `Promise.all` da consulta.
+
+### M3b · Lembrete diário (Web Push) — implementado, aguardando verificação em produção (2026-12-02)
+
+**Entregue:** service worker próprio com notificações push, lembrete diário nos Ajustes (assinar/desligar), endpoints de assinatura e do agendador (`/api/push/run`, Schedule a cada 15 min), envio via `web-push` com remoção de assinaturas expiradas e janela de 30 min. **Falta:** verificação em produção (Task 7 do plano: variáveis VAPID/`CRON_SECRET`, Schedule aparecendo na Vercel, lembrete chegando no iPhone).
+
+**Seguimentos adiados (revisão final):**
+- Sair da conta não cancela a assinatura push do aparelho (o aparelho continua recebendo o lembrete do usuário anterior até desligar nos Ajustes).
+- Não há handler de `pushsubscriptionchange` no service worker: se o navegador renovar a assinatura, ela só volta a existir quando o usuário reativa o lembrete.
+- Falta teste de 415 (corpo que não é JSON) nas rotas de push.
 
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 

@@ -53,7 +53,7 @@ Produção em `https://kioku.hyoou.dev`: um só projeto da Vercel com dois _serv
 
 ### Variáveis de ambiente
 
-Todas obrigatórias (as de push abaixo são opcionais). Se faltar alguma, a função não sobe e o log lista só os nomes que faltam. Modelo em [apps/api/.env.example](apps/api/.env.example).
+As da tabela abaixo são obrigatórias: se faltar alguma, a função não sobe e o log lista só os nomes que faltam. As de push (seção seguinte) são opcionais. Modelo em [apps/api/.env.example](apps/api/.env.example).
 
 | Variável               | Conteúdo                                                   |
 | ---------------------- | ---------------------------------------------------------- |
@@ -70,7 +70,7 @@ Segredos nunca entram no git nem no chat; só no painel da Vercel.
 
 #### Lembrete diário (Web Push, opcional)
 
-Só liga com as **quatro** variáveis juntas; sem alguma, as rotas de push respondem 503 e o resto do app segue normal.
+Só liga com as **quatro** variáveis juntas; sem alguma, as rotas de push respondem 503 e o resto do app segue normal. Um valor malformado (chave VAPID fora do formato, `VAPID_SUBJECT` que não começa com `mailto:` ou `https:`) desliga o push do mesmo jeito: o log registra só o nome do erro, nunca os valores, e a API não cai.
 
 | Variável            | Conteúdo                                                                 |
 | ------------------- | ------------------------------------------------------------------------ |
@@ -81,7 +81,7 @@ Só liga com as **quatro** variáveis juntas; sem alguma, as rotas de push respo
 
 Gere o par VAPID uma vez com `npx web-push generate-vapid-keys`. A Vercel envia `Authorization: Bearer $CRON_SECRET` nas chamadas agendadas; `/api/push/run` recusa (401) qualquer outra.
 
-O `vercel.json` declara o Schedule `push-reminders` (`*/15 * * * *`, `GET /api/push/run`). Para validar: depois do deploy, confira em Settings > Schedules (ou `vercel schedules ls`) que ele aparece e rode-o com `vercel schedules invoke push-reminders`; sem o cabeçalho, `curl https://kioku.hyoou.dev/api/push/run` deve dar 401, e com `-H "Authorization: Bearer $CRON_SECRET"` deve devolver `{"sent":N,"removed":N,"skipped":N}`.
+O `vercel.json` declara o Schedule `push-reminders` (`*/15 * * * *`, `GET /api/push/run`). Cada execução considera o lembrete que caiu nos últimos 30 min, então uma execução atrasada ou perdida não pula o dia; o envio é no máximo um por aparelho por dia de estudo. Para validar: depois do deploy, confira em Settings > Schedules (ou `vercel schedules ls`) que ele aparece e rode-o com `vercel schedules invoke push-reminders`; sem o cabeçalho, `curl https://kioku.hyoou.dev/api/push/run` deve dar 401, e com `-H "Authorization: Bearer $CRON_SECRET"` deve devolver `{"sent":N,"removed":N,"skipped":N}`.
 
 ### Configuração manual, na ordem
 
