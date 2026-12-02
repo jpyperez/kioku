@@ -13,14 +13,22 @@ type Dup = 'skip' | 'update' | 'create'
 export function CsvImportDialog({
   open,
   onOpenChange,
+  deckName: initialDeckName,
 }: {
   open: boolean
   onOpenChange(open: boolean): void
+  /** Baralho que recebe as linhas sem coluna de baralho (ex.: aberto pelo menu do baralho). */
+  deckName?: string
 }) {
   const fileId = useId()
+  const textId = useId()
   const dupId = useId()
-  const [bytes, setBytes] = useState<Uint8Array | undefined>()
-  const [deckName, setDeckName] = useState<string>(t.settings.csv.defaultDeckValue)
+  // Arquivo (bytes, decodificados pelo núcleo) ou texto colado: só um dos dois vale por vez.
+  const [bytes, setBytes] = useState<Uint8Array | string | undefined>()
+  const [pasted, setPasted] = useState('')
+  const [deckName, setDeckName] = useState<string>(
+    initialDeckName ?? t.settings.csv.defaultDeckValue,
+  )
   const [dup, setDup] = useState<Dup>('skip')
   const [plan, setPlan] = useState<CsvImportPlan | undefined>()
   const [error, setError] = useState<string | undefined>()
@@ -51,8 +59,21 @@ export function CsvImportDialog({
     setDone(undefined)
     try {
       setBytes(await readFileBytes(file))
+      setPasted('')
     } catch {
       setError(t.settings.csv.readError)
+    }
+  }
+
+  function paste(text: string) {
+    setPasted(text)
+    setDone(undefined)
+    if (text.trim() === '') {
+      setBytes(undefined)
+      setPlan(undefined)
+      setError(undefined)
+    } else {
+      setBytes(text)
     }
   }
 
@@ -63,6 +84,7 @@ export function CsvImportDialog({
       setDone(t.settings.csv.done(await applyCsvImport(ctx, plan)))
       setPlan(undefined)
       setBytes(undefined)
+      setPasted('')
     } catch (e) {
       setError(messageOf(e))
     } finally {
@@ -90,6 +112,20 @@ export function CsvImportDialog({
               void pick(e.target.files?.[0])
               e.target.value = ''
             }}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={textId} className="text-sm text-ink-muted">
+            {t.settings.csv.paste}
+          </label>
+          <textarea
+            id={textId}
+            value={pasted}
+            onChange={(e) => paste(e.target.value)}
+            rows={5}
+            spellCheck={false}
+            placeholder={t.settings.csv.pastePlaceholder}
+            className="rounded-control border border-line bg-surface px-3 py-2 font-mono text-sm text-ink"
           />
         </div>
         <TextField

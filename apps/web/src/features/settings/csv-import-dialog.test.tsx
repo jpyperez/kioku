@@ -62,6 +62,20 @@ describe('CsvImportDialog', () => {
     expect(await screen.findByText('café')).toBeInTheDocument()
   })
 
+  it('importa texto colado, sem arquivo', async () => {
+    const { ctx, user } = open()
+    await user.click(screen.getByLabelText(t.settings.csv.paste))
+    await user.paste('frente;verso\numa;um\nduas;dois\n')
+    expect(await screen.findByText(t.settings.csv.toCreate(2))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t.settings.csv.run }))
+    await waitFor(async () => {
+      const decks = await listDecks(ctx)
+      expect(decks).toHaveLength(1)
+      expect(await listNotes(ctx, decks[0]?.id as string)).toHaveLength(2)
+    })
+    expect(await screen.findByText(/2 criadas/)).toBeInTheDocument()
+  })
+
   it('usa o baralho padrão informado e mostra baralhos novos', async () => {
     const { ctx, user } = open()
     await createDeck(ctx, 'Existente')

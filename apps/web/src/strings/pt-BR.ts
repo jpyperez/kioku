@@ -203,6 +203,8 @@ export const t = {
     csv: {
       title: 'Importar CSV',
       file: 'Arquivo CSV',
+      paste: 'Ou cole o texto',
+      pastePlaceholder: 'frente;verso;tags\npergunta;resposta;exemplo',
       defaultDeck: 'Baralho padrão',
       defaultDeckValue: 'Geral',
       duplicates: 'Se a nota já existir',
