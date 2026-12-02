@@ -17,7 +17,7 @@ export default defineConfig({
       // autoUpdate: app de um usuário só; a nova versão assume na próxima abertura, sem diálogo.
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['icons/apple-touch-icon.png'],
+      includeAssets: ['icons/apple-touch-icon.png', 'favicon.ico', 'icons/favicon-32.png'],
       // SW próprio (src/sw.ts) para tratar push; precache, fallback SPA e autoUpdate ficam lá.
       strategies: 'injectManifest',
       srcDir: 'src',
