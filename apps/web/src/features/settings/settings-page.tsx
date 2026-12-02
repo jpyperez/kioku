@@ -11,6 +11,7 @@ import { AccountSection } from './account-section'
 import { BackupSection } from './backup-section'
 import { CsvImportDialog } from './csv-import-dialog'
 import { InvitesSection } from './invites-section'
+import { ReminderSection } from './reminder-section'
 
 const inputClass =
   'min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus'
@@ -181,6 +182,8 @@ export function SettingsPage() {
           <p className="text-ink-muted">{t.common.loading}</p>
         )}
       </section>
+
+      <ReminderSection />
 
       <section className="flex flex-col gap-4" aria-labelledby="sec-data">
         <h2 id="sec-data" className="font-content text-xl">

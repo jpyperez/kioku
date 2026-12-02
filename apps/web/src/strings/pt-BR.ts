@@ -161,6 +161,21 @@ export const t = {
       timezone: 'Fuso horário',
       rollover: 'Virada do dia (hora, 0 a 23)',
     },
+    reminder: {
+      heading: 'Lembrete',
+      toggle: 'Lembrete diário',
+      time: 'Horário do lembrete',
+      unsupported: 'Este navegador não oferece notificações. Use um navegador atualizado.',
+      needsInstall: 'Instale o Kioku na tela inicial para receber lembretes.',
+      denied:
+        'As notificações estão bloqueadas. Libere-as nas configurações do aparelho ou do navegador para este site e tente de novo.',
+      signedOut: 'Entre na sua conta para receber lembretes.',
+      permissionDenied:
+        'Permissão negada. Para receber lembretes, libere as notificações nas configurações do aparelho.',
+      unauthorized: 'Sua sessão expirou. Entre de novo para ativar o lembrete.',
+      failed: 'Não foi possível ativar o lembrete agora. Tente de novo mais tarde.',
+      disableFailed: 'O lembrete foi desligado, mas não foi possível remover a assinatura agora.',
+    },
     data: {
       heading: 'Dados',
       importCsv: 'Importar CSV',

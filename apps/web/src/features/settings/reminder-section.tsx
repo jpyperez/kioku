@@ -1,0 +1,107 @@
+import { getSettings, saveSettings } from '@kioku/data'
+import { useId, useState } from 'react'
+import { useSession } from '../../auth/session'
+import { ctx, useLiveData } from '../../data/app-data'
+import { messageOf } from '../../data/messages'
+import { t } from '../../strings/pt-BR'
+import { disablePush, enablePush, PushError, pushSupport } from './push-client'
+
+const DEFAULT_TIME = '20:00'
+
+const inputClass =
+  'min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60'
+
+export function ReminderSection() {
+  const settings = useLiveData(getSettings)
+  const { user } = useSession()
+  const timeId = useId()
+  const r = t.settings.reminder
+  const [draftTime, setDraftTime] = useState<string | undefined>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | undefined>()
+  const support = pushSupport()
+
+  const on = settings?.reminderAt != null
+  const time = settings?.reminderAt ?? draftTime ?? DEFAULT_TIME
+  const blocked = support !== 'ready' || !user
+  const disabled = blocked || busy || !settings
+
+  async function toggle(next: boolean) {
+    setError(undefined)
+    setBusy(true)
+    try {
+      if (next) {
+        // A permissão é pedida aqui, dentro do clique; só depois de dar certo o horário é gravado.
+        await enablePush()
+        await saveSettings(ctx, { reminderAt: time })
+      } else {
+        await saveSettings(ctx, { reminderAt: null })
+        await disablePush().catch(() => setError(r.disableFailed))
+      }
+    } catch (e) {
+      setError(e instanceof PushError ? e.message : messageOf(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function changeTime(value: string) {
+    if (value === '') return
+    setDraftTime(value)
+    if (!on) return
+    setError(undefined)
+    try {
+      await saveSettings(ctx, { reminderAt: value })
+    } catch (e) {
+      setError(messageOf(e))
+    }
+  }
+
+  const note =
+    support === 'unsupported'
+      ? r.unsupported
+      : support === 'needs-install'
+        ? r.needsInstall
+        : support === 'denied'
+          ? r.denied
+          : !user
+            ? r.signedOut
+            : undefined
+
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="sec-reminder">
+      <h2 id="sec-reminder" className="font-content text-xl">
+        {r.heading}
+      </h2>
+      {note ? <p className="text-sm text-ink-muted">{note}</p> : null}
+      <label className="flex min-h-11 items-center gap-3">
+        <input
+          type="checkbox"
+          className="size-5"
+          checked={on}
+          disabled={disabled}
+          onChange={(e) => void toggle(e.target.checked)}
+        />
+        {r.toggle}
+      </label>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={timeId} className="text-sm text-ink-muted">
+          {r.time}
+        </label>
+        <input
+          id={timeId}
+          type="time"
+          className={inputClass}
+          value={time}
+          disabled={blocked || !settings}
+          onChange={(e) => void changeTime(e.target.value)}
+        />
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  )
+}
