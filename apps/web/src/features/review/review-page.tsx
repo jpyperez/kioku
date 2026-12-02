@@ -6,6 +6,7 @@ import { useLiveData } from '../../data/app-data'
 import { RichText } from '../../rich-text/rich-text'
 import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
+import { CloseIcon } from '../../ui/icons'
 import { cardTextClass, cardTextSize } from './card-text-size'
 import { GradeButtons } from './grade-buttons'
 import { SessionEnd } from './session-end'
@@ -58,7 +59,7 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
           aria-label={t.review.exit}
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-ink focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <span aria-hidden="true">✕</span>
+          <CloseIcon />
         </Link>
         <span className="flex-1 truncate text-ink-muted">{deckName}</span>
         {progress ? (

@@ -137,3 +137,15 @@ describe('ReviewPage · tamanho do texto', () => {
     expect(document.querySelector('.review-card')).toHaveClass('overflow-y-auto')
   })
 })
+
+describe('ReviewPage · sair', () => {
+  it('o botão de sair usa um ícone e mantém o alvo de 44px', async () => {
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Qualquer')
+    await createNote(ctx, { deckId: deck.id, type: 'basico', front: 'a', back: 'b', tags: [] })
+    renderApp('/revisao', ctx)
+    const exit = await screen.findByRole('link', { name: t.review.exit })
+    expect(exit.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(exit).toHaveClass('min-h-11', 'min-w-11')
+  })
+})

@@ -27,6 +27,21 @@ describe('AppShell', () => {
     expect(container.querySelectorAll('[data-scroll-root]')).toHaveLength(1)
   })
 
+  it('cada destino tem um ícone decorativo e a barra usa o material translúcido', async () => {
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/baralhos'] }))
+    render(
+      <SessionContext.Provider value={signedInSession}>
+        <RouterProvider router={router} />
+      </SessionContext.Provider>,
+    )
+    const nav = await screen.findByRole('navigation')
+    expect(nav).toHaveClass('nav-bar')
+    for (const label of [t.nav.today, t.nav.decks, t.nav.progress, t.nav.settings]) {
+      const link = within(nav).getByRole('link', { name: label })
+      expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+  })
+
   it('rotas públicas (convite) ficam fora do portão de login', () => {
     expect(isPublicPath('/convite/abc')).toBe(true)
     expect(isPublicPath('/baralhos')).toBe(false)
