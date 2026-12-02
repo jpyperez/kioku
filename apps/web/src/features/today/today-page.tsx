@@ -126,7 +126,7 @@ export function TodayPage() {
             data-empty={streak.freezes === 0}
             className={`flex items-center gap-1 ${streak.freezes === 0 ? 'text-ink-muted' : 'text-accent'}`}
           >
-            <Snowflake className="size-5" />
+            <Snowflake className="size-6" />
             <span className="font-content text-lg font-semibold tabular-nums">
               {streak.freezes}
             </span>
