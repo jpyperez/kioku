@@ -17,7 +17,7 @@ export interface SyncContextValue {
   trigger(): void
 }
 
-const IDLE: SyncStatus = { state: 'idle', lastSyncAt: null, pending: 0 }
+const IDLE: SyncStatus = { state: 'idle', lastSyncAt: null, pending: 0, rejectedCount: 0 }
 
 /** Sem provedor (testes de telas): estado ocioso e `trigger` que não faz nada. */
 export const SyncContext = createContext<SyncContextValue>({ status: IDLE, trigger: () => {} })

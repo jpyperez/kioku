@@ -10,10 +10,17 @@ import {
   useState,
 } from 'react'
 import { ctx } from '../data/app-data'
+import { downloadBackup } from '../features/settings/backup-section'
+import { SYNC_LOCK_NAME } from '../sync/sync-runner'
 import { AccountSwitchDialog } from './account-switch-dialog'
 import { authClient } from './auth-client'
 
 export const SESSION_KEY = 'kioku:session'
+/**
+ * Saída feita sem confirmar no servidor (offline): o cookie pode seguir válido, então o app não
+ * entra sozinho com ele; o `signOut` do servidor é repetido quando a rede volta. Some num novo login.
+ */
+export const SIGNED_OUT_KEY = 'kioku:signedOut'
 const PROBE_TIMEOUT_MS = 4000
 
 type Role = 'admin' | 'user'
@@ -70,6 +77,43 @@ function readStored(): StoredSession | null {
     // armazenamento indisponível ou JSON inválido: tratar como sem sessão gravada
   }
   return null
+}
+
+function readSignedOut(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_OUT_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+function writeSignedOut(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(SIGNED_OUT_KEY, '1')
+    else localStorage.removeItem(SIGNED_OUT_KEY)
+  } catch {
+    // sem armazenamento: nada a lembrar
+  }
+}
+
+/** `true` se o servidor confirmou a saída; falha de rede ou erro do Better Auth → `false`. */
+async function serverSignOut(): Promise<boolean> {
+  try {
+    const res = await authClient.signOut()
+    return !res?.error
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Roda `fn` com o lock do sync entre abas, esperando o ciclo em andamento terminar (nunca
+ * `ifAvailable`). Sem Web Locks (navegador antigo), roda direto.
+ */
+function withSyncLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  if (!locks) return fn()
+  return locks.request(SYNC_LOCK_NAME, () => fn()) as Promise<T>
 }
 
 function writeStored(s: StoredSession | null): void {
@@ -140,7 +184,7 @@ async function probe(): Promise<Probe> {
 async function confirmOnline(
   result: Extract<Probe, { kind: 'ok' }>,
   saved: StoredSession | null,
-): Promise<{ kind: 'enter' | 'switch'; next: StoredSession }> {
+): Promise<{ kind: 'enter' | 'switch'; next: StoredSession; unsynced: number }> {
   const known = saved && saved.accountId === result.accountId ? saved : null
   const next: StoredSession = {
     accountId: result.accountId,
@@ -148,8 +192,13 @@ async function confirmOnline(
     email: result.email ?? known?.email ?? '',
     role: result.role,
   }
-  const bound = (await getSyncState(ctx)).accountId
-  return { kind: bound !== null && bound !== result.accountId ? 'switch' : 'enter', next }
+  const state = await getSyncState(ctx)
+  const bound = state.accountId
+  return {
+    kind: bound !== null && bound !== result.accountId ? 'switch' : 'enter',
+    next,
+    unsynced: state.pending + state.rejectedCount,
+  }
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -166,6 +215,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [switching, setSwitching] = useState<StoredSession | null>(null)
   const [switchBusy, setSwitchBusy] = useState(false)
   const [switchError, setSwitchError] = useState(false)
+  const [switchUnsynced, setSwitchUnsynced] = useState(0)
+  const [exportError, setExportError] = useState(false)
   const runId = useRef(0)
 
   const enter = useCallback((s: StoredSession) => {
@@ -180,6 +231,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const id = ++runId.current
     setFailed(false)
+    if (readSignedOut()) {
+      // Saída ainda não confirmada no servidor: não entra pelo cookie; tenta confirmar agora.
+      setUser(null)
+      setVerified(false)
+      setExpired(false)
+      setStatus('signed-out')
+      if (navigator.onLine !== false && (await serverSignOut()) && id === runId.current) {
+        writeSignedOut(false)
+      }
+      return
+    }
     const saved = readStored()
     if (saved && navigator.onLine === false) {
       setOffline(true)
@@ -216,6 +278,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (id !== runId.current) return
       if (outcome.kind === 'switch') {
         setVerified(false)
+        setSwitchUnsynced(outcome.unsynced)
+        setExportError(false)
         setSwitching(outcome.next)
         setStatus('loading')
       } else {
@@ -236,17 +300,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const signIn = useCallback(async () => {
+    if (readSignedOut()) {
+      // Novo login pedido: tenta encerrar a sessão antiga antes; a saída pendente deixa de valer.
+      await serverSignOut()
+      writeSignedOut(false)
+    }
     const { error } = await authClient.signIn.social({ provider: 'google', callbackURL: '/' })
     if (error) throw new Error(error.message ?? 'signIn')
   }, [])
 
   const signOut = useCallback(async () => {
     runId.current += 1
-    try {
-      await authClient.signOut()
-    } catch {
-      // sem rede: sai só localmente; o cookie expira sozinho
-    }
+    // Sem rede (ou erro do servidor): sai localmente e lembra, para não reentrar pelo cookie
+    // ainda válido; `refresh` repete o signOut quando a rede voltar.
+    writeSignedOut(!(await serverSignOut()))
     writeStored(null)
     setSwitching(null)
     setSwitchError(false)
@@ -258,10 +325,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const confirmSwitch = useCallback(async () => {
     if (!switching || switchBusy) return
+    // Invalida sondagens em andamento: nenhuma pode reabrir o diálogo ou entrar depois daqui.
+    runId.current += 1
     setSwitchBusy(true)
     setSwitchError(false)
     try {
-      await clearLocalData(ctx)
+      // Espera o ciclo de sync em voo (esta ou outra aba) terminar antes de apagar.
+      await withSyncLock(() => clearLocalData(ctx))
     } catch {
       setSwitchError(true)
       setSwitchBusy(false)
@@ -272,6 +342,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSwitchBusy(false)
     enter(next)
   }, [switching, switchBusy, enter])
+
+  const exportBeforeSwitch = useCallback(async () => {
+    setExportError(false)
+    try {
+      await downloadBackup()
+    } catch {
+      setExportError(true)
+    }
+  }, [])
 
   const retry = useCallback(() => void refresh(), [refresh])
 
@@ -287,6 +366,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         open={switching !== null}
         busy={switchBusy}
         error={switchError}
+        unsynced={switchUnsynced}
+        exportError={exportError}
+        onExport={() => void exportBeforeSwitch()}
         onConfirm={() => void confirmSwitch()}
         onCancel={() => void signOut()}
       />

@@ -2,17 +2,27 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog'
 import { t } from '../strings/pt-BR'
 import { Button, buttonClass } from '../ui/button'
 
-/** Outra conta entrando num aparelho ligado a uma conta diferente: só segue apagando ou cancela. */
+/**
+ * Outra conta entrando num aparelho ligado a uma conta diferente: só segue apagando ou cancela.
+ * Com alterações ainda não sincronizadas (`unsynced > 0`), avisa quantas se perdem e oferece
+ * exportar um backup antes de apagar.
+ */
 export function AccountSwitchDialog({
   open,
   busy,
   error,
+  unsynced,
+  exportError,
+  onExport,
   onConfirm,
   onCancel,
 }: {
   open: boolean
   busy: boolean
   error: boolean
+  unsynced: number
+  exportError: boolean
+  onExport(): void
   onConfirm(): void
   onCancel(): void
 }) {
@@ -30,6 +40,19 @@ export function AccountSwitchDialog({
           <AlertDialog.Description className="mb-5 text-ink-muted">
             {t.auth.switch.body}
           </AlertDialog.Description>
+          {unsynced > 0 ? (
+            <div className="mb-5 flex flex-col items-start gap-3">
+              <p className="font-medium text-danger">{t.auth.switch.unsynced(unsynced)}</p>
+              <Button disabled={busy} onClick={onExport}>
+                {t.auth.switch.exportBackup}
+              </Button>
+              {exportError ? (
+                <p role="alert" className="text-danger">
+                  {t.auth.switch.exportError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {error ? (
             <p role="alert" className="mb-4 text-danger">
               {t.auth.switch.error}

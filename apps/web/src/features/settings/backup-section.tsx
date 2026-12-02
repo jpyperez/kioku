@@ -7,16 +7,17 @@ import { Button } from '../../ui/button'
 import { downloadText } from '../../ui/download'
 import { readFileBytes } from '../../ui/read-file'
 
+/** Baixa o backup JSON de tudo o que está neste aparelho (Ajustes e diálogo de troca de conta). */
+export async function downloadBackup(): Promise<void> {
+  const backup = await exportBackup(ctx)
+  const day = new Date(ctx.now()).toISOString().slice(0, 10)
+  downloadText(`kioku-backup-${day}.json`, JSON.stringify(backup), 'application/json')
+}
+
 export function BackupSection() {
   const fileId = useId()
   const [message, setMessage] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
-
-  async function doExport() {
-    const backup = await exportBackup(ctx)
-    const day = new Date(ctx.now()).toISOString().slice(0, 10)
-    downloadText(`kioku-backup-${day}.json`, JSON.stringify(backup), 'application/json')
-  }
 
   async function doImport(file: File | undefined) {
     if (!file) return
@@ -40,7 +41,7 @@ export function BackupSection() {
     <div className="flex flex-col gap-3">
       <h3 className="font-medium">{t.settings.data.backupHeading}</h3>
       <div className="flex flex-wrap items-end gap-3">
-        <Button onClick={() => void doExport()}>{t.settings.data.exportBackup}</Button>
+        <Button onClick={() => void downloadBackup()}>{t.settings.data.exportBackup}</Button>
         <div className="flex flex-col gap-1">
           <label htmlFor={fileId} className="text-sm text-ink-muted">
             {t.settings.backup.file}

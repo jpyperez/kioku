@@ -11,7 +11,13 @@ import { AccountSection } from './account-section'
 function view(status: Partial<SyncStatus>, session = signedInSession) {
   const trigger = vi.fn()
   const value = {
-    status: { state: 'idle', lastSyncAt: null, pending: 0, ...status } as SyncStatus,
+    status: {
+      state: 'idle',
+      lastSyncAt: null,
+      pending: 0,
+      rejectedCount: 0,
+      ...status,
+    } as SyncStatus,
     trigger,
   }
   render(
@@ -30,6 +36,18 @@ describe('AccountSection', () => {
     expect(screen.getByText('Teste')).toBeInTheDocument()
     expect(screen.getByText('teste@example.com')).toBeInTheDocument()
     expect(screen.getByText(t.settings.account.pending(3))).toBeInTheDocument()
+  })
+
+  it('mostra quantas alterações o servidor recusou, só quando há alguma', () => {
+    view({ rejectedCount: 2 })
+    expect(screen.getByText(t.settings.account.rejected(2))).toBeInTheDocument()
+    expect(t.settings.account.rejected(2)).toBe('2 alterações não puderam ser sincronizadas')
+    expect(t.settings.account.rejected(1)).toBe('1 alteração não pôde ser sincronizada')
+  })
+
+  it('sem recusas não mostra o aviso', () => {
+    view({})
+    expect(screen.queryByText(/não puderam ser sincronizadas|não pôde ser/)).not.toBeInTheDocument()
   })
 
   it('"Sincronizar agora" chama trigger', async () => {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createHttpTransport } from './http-transport'
 
 const req = {
+  accountId: 'a',
   cursor: 7,
   changes: { decks: [], notes: [], reviewLogs: [], dayMarks: [], settings: null },
 }
@@ -31,7 +32,7 @@ describe('createHttpTransport', () => {
     expect(init.credentials).toBe('same-origin')
   })
 
-  it('sync: POST /api/sync com o corpo {cursor, changes} em JSON', async () => {
+  it('sync: POST /api/sync com o corpo {accountId, cursor, changes} em JSON', async () => {
     const resp = { accountId: 'a', changes: req.changes, nextCursor: 9, hasMore: false }
     const f = vi.fn(async () => json(resp))
     const out = await createHttpTransport(f as never).sync(req)
@@ -42,6 +43,14 @@ describe('createHttpTransport', () => {
     expect(init.credentials).toBe('same-origin')
     expect(new Headers(init.headers).get('content-type')).toBe('application/json')
     expect(JSON.parse(init.body as string)).toEqual(req)
+  })
+
+  it('sync: 400 vira rejected (registro recusado) e 409 vira account_mismatch', async () => {
+    const t400 = createHttpTransport((async () => json({ error: 'invalid_request' }, 400)) as never)
+    expect(await codeOf(t400.sync(req))).toBe('rejected')
+    const t409 = createHttpTransport((async () =>
+      json({ error: 'account_mismatch' }, 409)) as never)
+    expect(await codeOf(t409.sync(req))).toBe('account_mismatch')
   })
 
   it('401 vira unauthorized, 5xx e 4xx viram server', async () => {

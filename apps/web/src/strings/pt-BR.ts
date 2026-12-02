@@ -14,6 +14,12 @@ export const t = {
       body: 'Este aparelho guarda dados de outra conta. Para entrar com esta, eles serão apagados daqui. Isso não pode ser desfeito.',
       confirm: 'Apagar e entrar',
       error: 'Não foi possível apagar os dados. Tente de novo.',
+      unsynced: (n: number) =>
+        n === 1
+          ? '1 alteração deste aparelho ainda não foi sincronizada e será perdida. Exporte um backup antes, se quiser guardá-la.'
+          : `${n} alterações deste aparelho ainda não foram sincronizadas e serão perdidas. Exporte um backup antes, se quiser guardá-las.`,
+      exportBackup: 'Exportar backup',
+      exportError: 'Não foi possível exportar o backup. Tente de novo.',
       cancel: 'Cancelar',
     },
   },
@@ -148,6 +154,10 @@ export const t = {
         n === 0
           ? 'Nada pendente'
           : `${n} ${n === 1 ? 'alteração pendente' : 'alterações pendentes'}`,
+      rejected: (n: number) =>
+        n === 1
+          ? '1 alteração não pôde ser sincronizada'
+          : `${n} alterações não puderam ser sincronizadas`,
       syncNow: 'Sincronizar agora',
       syncing: 'Sincronizando…',
       offline: 'Sem conexão. Tentaremos de novo quando voltar.',

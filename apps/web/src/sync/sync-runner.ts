@@ -12,6 +12,8 @@ export interface SyncStatus {
   state: 'idle' | 'syncing' | 'offline' | 'unauthorized' | 'mismatch' | 'error'
   lastSyncAt: number | null
   pending: number
+  /** Alterações que o servidor recusou e não sobem mais (ficam guardadas no aparelho). */
+  rejectedCount: number
 }
 
 export interface SyncRunner {
@@ -21,7 +23,8 @@ export interface SyncRunner {
 }
 
 const DEFAULT_INTERVAL_MS = 180_000
-const LOCK_NAME = 'kioku-sync'
+/** Lock entre abas do sync; a troca de conta o pede (esperando) antes de apagar os dados. */
+export const SYNC_LOCK_NAME = 'kioku-sync'
 
 /**
  * Orquestra os ciclos de `syncOnce`. Quem a inicia garante que só há sessão confirmada pelo
@@ -38,7 +41,7 @@ export function startSyncRunner(
   transport: SyncTransport,
   opts: { intervalMs?: number } = {},
 ): SyncRunner {
-  let status: SyncStatus = { state: 'idle', lastSyncAt: null, pending: 0 }
+  let status: SyncStatus = { state: 'idle', lastSyncAt: null, pending: 0, rejectedCount: 0 }
   const listeners = new Set<(s: SyncStatus) => void>()
   let stopped = false
   let inFlight = false
@@ -53,7 +56,9 @@ export function startSyncRunner(
   // Mantém pendências e última sincronização em dia, também quando o usuário edita.
   const sub = observe(ctx, getSyncState).subscribe({
     next: (s) => {
-      if (!stopped) publish({ pending: s.pending, lastSyncAt: s.lastSyncAt })
+      if (!stopped) {
+        publish({ pending: s.pending, lastSyncAt: s.lastSyncAt, rejectedCount: s.rejectedCount })
+      }
     },
     error: () => {},
   })
@@ -64,7 +69,7 @@ export function startSyncRunner(
       await syncOnce(ctx, transport)
       return true
     }
-    return locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
+    return locks.request(SYNC_LOCK_NAME, { ifAvailable: true }, async (lock) => {
       if (!lock) return false
       await syncOnce(ctx, transport)
       return true
@@ -92,7 +97,14 @@ export function startSyncRunner(
     }
     try {
       const s = await getSyncState(ctx)
-      if (!stopped) publish({ state: next, pending: s.pending, lastSyncAt: s.lastSyncAt })
+      if (!stopped) {
+        publish({
+          state: next,
+          pending: s.pending,
+          lastSyncAt: s.lastSyncAt,
+          rejectedCount: s.rejectedCount,
+        })
+      }
     } catch {
       if (!stopped) publish({ state: next })
     }
@@ -142,9 +154,10 @@ function stateFor(code: SyncErrorCode): SyncStatus['state'] {
       return 'unauthorized'
     case 'account_mismatch':
       return 'mismatch'
-    // too_large só escapa do motor se a recuperação falhar; fica como erro comum.
+    // too_large e rejected só escapam do motor se a recuperação falhar; ficam como erro comum.
     case 'server':
     case 'too_large':
+    case 'rejected':
       return 'error'
     default: {
       const never: never = code

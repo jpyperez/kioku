@@ -1,3 +1,4 @@
+import { LIMITS } from '@kioku/core'
 import { exportCsv, getSettings, saveSettings } from '@kioku/data'
 import { useId, useState } from 'react'
 import { ctx, useLiveData } from '../../data/app-data'
@@ -107,6 +108,7 @@ export function SettingsPage() {
               label={t.settings.study.goal}
               value={settings.dailyGoal.target}
               min={1}
+              max={LIMITS.int4Max}
               commit={async (n) => {
                 await saveSettings(ctx, {
                   dailyGoal: { target: n, orClearDue: settings.dailyGoal.orClearDue },
@@ -130,6 +132,7 @@ export function SettingsPage() {
               label={t.settings.study.newPerDay}
               value={settings.newPerDay}
               min={0}
+              max={LIMITS.int4Max}
               commit={async (n) => void (await saveSettings(ctx, { newPerDay: n }))}
             />
             <NumberField

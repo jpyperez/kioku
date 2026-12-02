@@ -86,6 +86,22 @@ describe('startSyncRunner', () => {
     await until(() => w.last().pending === 0)
   })
 
+  it('registro recusado pelo servidor (400) é isolado e aparece em rejectedCount', async () => {
+    const ctx = makeTestCtx()
+    await createDeck(ctx, 'A')
+    const transport: SyncTransport = {
+      me: async () => ({ accountId: 'acc-1' }),
+      sync: async (req) => {
+        if (req.changes.decks.length > 0) throw new SyncError('rejected')
+        return { accountId: 'acc-1', changes: emptyChanges, nextCursor: 1, hasMore: false }
+      },
+    }
+    const runner = start(ctx, transport)
+    const w = watch(runner)
+    await until(() => w.last().state === 'idle' && w.last().rejectedCount === 1)
+    expect(w.last().pending).toBe(0)
+  })
+
   it('sincroniza de novo no evento online e quando a aba volta a ficar visível', async () => {
     const ctx = makeTestCtx()
     const { transport, calls } = okTransport()

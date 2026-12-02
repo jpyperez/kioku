@@ -11,7 +11,7 @@ function formatWhen(ms: number): string {
 
 export function AccountSection() {
   const { user, signOut, signIn } = useSession()
-  const { state, lastSyncAt, pending } = useSyncStatus()
+  const { state, lastSyncAt, pending, rejectedCount } = useSyncStatus()
   const trigger = useSyncTrigger()
   const a = t.settings.account
   const syncing = state === 'syncing'
@@ -33,6 +33,9 @@ export function AccountSection() {
         {lastSyncAt === null ? a.neverSynced : a.lastSync(formatWhen(lastSyncAt))}
       </p>
       <p className="text-sm text-ink-muted">{a.pending(pending)}</p>
+      {rejectedCount > 0 ? (
+        <p className="text-sm text-danger">{a.rejected(rejectedCount)}</p>
+      ) : null}
       {state === 'unauthorized' ? (
         <div role="alert" className="flex flex-col items-start gap-2 text-danger">
           <p>{a.unauthorized}</p>

@@ -1,14 +1,16 @@
+import { createDeck } from '@kioku/data'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setCtxForTests } from '../data/app-data'
 import { createAppRouter } from '../router'
 import { t } from '../strings/pt-BR'
+import { captureDownloads } from '../test-downloads'
 import { makeTestCtx } from '../test-utils'
 import { ThemeProvider } from '../theme/theme-provider'
 import { authClient } from './auth-client'
-import { SESSION_KEY, SessionProvider, useSession } from './session'
+import { SESSION_KEY, SessionProvider, SIGNED_OUT_KEY, useSession } from './session'
 
 vi.mock('./auth-client', () => ({
   authClient: { signIn: { social: vi.fn(async () => ({})) }, signOut: vi.fn(async () => ({})) },
@@ -34,8 +36,41 @@ function stubNetwork(me: 'down' | 401 | MeBody) {
 }
 
 function VerifiedProbe() {
-  const { verified } = useSession()
-  return <output data-testid="verified">{String(verified)}</output>
+  const { verified, signOut } = useSession()
+  return (
+    <>
+      <output data-testid="verified">{String(verified)}</output>
+      <button type="button" data-testid="probe-signout" onClick={() => void signOut()}>
+        sair (teste)
+      </button>
+    </>
+  )
+}
+
+/** Web Locks falsa: um mutex por nome, que registra os pedidos (nome e opções). */
+function fakeLocks() {
+  const tails = new Map<string, Promise<unknown>>()
+  const requests: { name: string; options: LockOptions }[] = []
+  const request = (
+    name: string,
+    a: LockOptions | ((lock: Lock | null) => Promise<unknown>),
+    b?: (lock: Lock | null) => Promise<unknown>,
+  ) => {
+    const fn = typeof a === 'function' ? a : (b as (lock: Lock | null) => Promise<unknown>)
+    const options = typeof a === 'function' ? {} : a
+    requests.push({ name, options })
+    const run = (tails.get(name) ?? Promise.resolve()).then(() => fn({ name, mode: 'exclusive' }))
+    tails.set(
+      name,
+      run.then(
+        () => undefined,
+        () => undefined,
+      ),
+    )
+    return run
+  }
+  Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true })
+  return { requests, request }
 }
 
 function mount(ctx = makeTestCtx()) {
@@ -59,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
 })
 
 describe('sessão', () => {
@@ -163,6 +199,107 @@ describe('sessão', () => {
     expect(await ctx.db.meta.get('syncCursor')).toBeUndefined()
     expect(JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')).toMatchObject({
       accountId: 'acc-B',
+    })
+  })
+
+  it('troca de conta com alterações não sincronizadas: avisa quantas e exporta backup antes', async () => {
+    stubNetwork({ accountId: 'acc-B', role: 'user' })
+    const files = captureDownloads()
+    const ctx = makeTestCtx()
+    await createDeck(ctx, 'Pendente')
+    await createDeck(ctx, 'Outro')
+    await ctx.db.meta.put({ key: 'accountId', value: 'acc-A' })
+    await ctx.db.meta.put({ key: 'rejected', value: [{ table: 'decks', id: 'x', at: 1 }] })
+    mount(ctx)
+    const dialog = await screen.findByRole('alertdialog', { name: t.auth.switch.title })
+    // 2 na fila + 1 recusada
+    expect(dialog).toHaveTextContent(t.auth.switch.unsynced(3))
+    await userEvent.click(screen.getByRole('button', { name: t.auth.switch.exportBackup }))
+    await waitFor(() => expect(files).toHaveLength(1))
+    expect(files[0]?.name).toMatch(/^kioku-backup-.*\.json$/)
+    const backup = JSON.parse((await files[0]?.blob.text()) as string)
+    expect(backup.decks.map((d: { name: string }) => d.name).sort()).toEqual(['Outro', 'Pendente'])
+    // exportar não apaga nem fecha o diálogo
+    expect(await ctx.db.decks.count()).toBe(2)
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: t.auth.switch.confirm }))
+    expect(await screen.findByRole('navigation')).toBeInTheDocument()
+    expect(await ctx.db.decks.count()).toBe(0)
+  })
+
+  it('troca de conta sem nada pendente não mostra aviso nem exportação', async () => {
+    stubNetwork({ accountId: 'acc-B', role: 'user' })
+    const ctx = makeTestCtx()
+    await ctx.db.meta.put({ key: 'accountId', value: 'acc-A' })
+    mount(ctx)
+    await screen.findByRole('alertdialog', { name: t.auth.switch.title })
+    expect(
+      screen.queryByRole('button', { name: t.auth.switch.exportBackup }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('"Apagar e entrar" espera o lock do sync (sem ifAvailable) antes de apagar', async () => {
+    stubNetwork({ accountId: 'acc-B', role: 'user' })
+    const locks = fakeLocks()
+    const ctx = makeTestCtx()
+    await ctx.db.meta.put({ key: 'accountId', value: 'acc-A' })
+    // um ciclo de sync em voo segura o lock
+    let release!: () => void
+    void locks.request(
+      'kioku-sync',
+      () =>
+        new Promise<void>((r) => {
+          release = r
+        }),
+    )
+    mount(ctx)
+    await userEvent.click(await screen.findByRole('button', { name: t.auth.switch.confirm }))
+    await waitFor(() => expect(locks.requests).toHaveLength(2))
+    expect(locks.requests[1]).toEqual({ name: 'kioku-sync', options: {} })
+    await new Promise((r) => setTimeout(r, 30))
+    expect((await ctx.db.meta.get('accountId'))?.value).toBe('acc-A')
+    release()
+    expect(await screen.findByRole('navigation')).toBeInTheDocument()
+    expect(await ctx.db.meta.get('accountId')).toBeUndefined()
+  })
+
+  describe('saída offline', () => {
+    it('signOut sem rede grava a marca e não reentra pelo cookie ainda válido', async () => {
+      stubNetwork({ accountId: 'acc-A', role: 'user', name: 'Ana', email: 'ana@x.com' })
+      mount()
+      expect(await screen.findByRole('navigation')).toBeInTheDocument()
+      vi.mocked(authClient.signOut).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await userEvent.click(screen.getByTestId('probe-signout'))
+      expect(await screen.findByRole('button', { name: t.auth.signInGoogle })).toBeInTheDocument()
+      expect(localStorage.getItem(SIGNED_OUT_KEY)).not.toBeNull()
+    })
+
+    it('com a marca, abrir o app não entra pelo cookie e repete o signOut; sucesso limpa a marca', async () => {
+      const fetchMock = stubNetwork({ accountId: 'acc-A', role: 'user' })
+      localStorage.setItem(SIGNED_OUT_KEY, '1')
+      vi.mocked(authClient.signOut).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      mount()
+      expect(await screen.findByRole('button', { name: t.auth.signInGoogle })).toBeInTheDocument()
+      await waitFor(() => expect(authClient.signOut).toHaveBeenCalledTimes(1))
+      expect(localStorage.getItem(SIGNED_OUT_KEY)).not.toBeNull()
+      expect(fetchMock).not.toHaveBeenCalled()
+      // a rede volta: repete o signOut, que agora dá certo
+      act(() => {
+        fireEvent(window, new Event('online'))
+      })
+      await waitFor(() => expect(authClient.signOut).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull())
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    })
+
+    it('novo login limpa a marca', async () => {
+      stubNetwork(401)
+      localStorage.setItem(SIGNED_OUT_KEY, '1')
+      vi.mocked(authClient.signOut).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      mount()
+      await userEvent.click(await screen.findByRole('button', { name: t.auth.signInGoogle }))
+      await waitFor(() => expect(authClient.signIn.social).toHaveBeenCalled())
+      expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull()
     })
   })
 
