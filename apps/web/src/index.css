@@ -90,8 +90,9 @@ body,
    usuário. Em navegadores sem suporte, vale o tamanho padrão. */
 @supports (font: -apple-system-body) {
   html {
+    /* biome-ignore lint/a11y/useGenericFontNames: a família do sistema vem do próprio atalho; a da UI é reposta logo abaixo. */
     font: -apple-system-body;
-    font-family: var(--font-ui-stack);
+    font-family: var(--font-ui-stack), sans-serif;
   }
 }
 
