@@ -51,7 +51,13 @@ test('erros por linha não bloqueiam as outras', () => {
 test('cabeçalho sem frente', () => {
   expect(parseCsv('pergunta;resposta\na;b')).toEqual({
     rows: [],
-    errors: [{ line: 1, message: 'Cabeçalho sem a coluna "frente"' }],
+    errors: [
+      {
+        line: 1,
+        message:
+          'A primeira linha precisa ser o cabeçalho, com a coluna "frente" (ex.: frente,verso)',
+      },
+    ],
     columns: [],
   })
 })

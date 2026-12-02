@@ -76,6 +76,21 @@ describe('CsvImportDialog', () => {
     expect(await screen.findByText(/2 criadas/)).toBeInTheDocument()
   })
 
+  it('texto colado com vírgula e sem cabeçalho explica o que falta', async () => {
+    const { user } = open()
+    await user.click(screen.getByLabelText(t.settings.csv.paste))
+    await user.paste('uma,um\nduas,dois\n')
+    expect(await screen.findByText(t.settings.csv.toCreate(0))).toBeInTheDocument()
+    expect(screen.getByText(/primeira linha precisa ser o cabeçalho/)).toBeInTheDocument()
+  })
+
+  it('texto colado separado por vírgula, com cabeçalho', async () => {
+    const { user } = open()
+    await user.click(screen.getByLabelText(t.settings.csv.paste))
+    await user.paste('frente,verso\numa,um\nduas,dois\n')
+    expect(await screen.findByText(t.settings.csv.toCreate(2))).toBeInTheDocument()
+  })
+
   it('usa o baralho padrão informado e mostra baralhos novos', async () => {
     const { ctx, user } = open()
     await createDeck(ctx, 'Existente')

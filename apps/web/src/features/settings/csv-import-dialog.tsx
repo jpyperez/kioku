@@ -127,6 +127,7 @@ export function CsvImportDialog({
             placeholder={t.settings.csv.pastePlaceholder}
             className="rounded-control border border-line bg-surface px-3 py-2 font-mono text-sm text-ink"
           />
+          <p className="text-xs text-ink-muted">{t.settings.csv.pasteHint}</p>
         </div>
         <TextField
           label={t.settings.csv.defaultDeck}

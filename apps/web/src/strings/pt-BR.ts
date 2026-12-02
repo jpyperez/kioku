@@ -205,7 +205,9 @@ export const t = {
       title: 'Importar CSV',
       file: 'Arquivo CSV',
       paste: 'Ou cole o texto',
-      pastePlaceholder: 'frente;verso;tags\npergunta;resposta;exemplo',
+      pastePlaceholder: 'frente,verso\npergunta,resposta',
+      pasteHint:
+        'A primeira linha é o cabeçalho: precisa ter "frente" (e, se quiser, verso, tipo, baralho, etiquetas). Separe por vírgula, ponto e vírgula ou tab.',
       defaultDeck: 'Baralho padrão',
       defaultDeckValue: 'Geral',
       duplicates: 'Se a nota já existir',

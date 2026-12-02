@@ -111,7 +111,13 @@ export function parseCsv(text: string): {
   if (iFront < 0)
     return {
       rows: [],
-      errors: [{ line: 1, message: 'Cabeçalho sem a coluna "frente"' }],
+      errors: [
+        {
+          line: 1,
+          message:
+            'A primeira linha precisa ser o cabeçalho, com a coluna "frente" (ex.: frente,verso)',
+        },
+      ],
       columns: [],
     }
   const iBack = idx('verso')
