@@ -41,7 +41,7 @@ describe('SearchPage', () => {
     await user.type(screen.getByRole('searchbox', { name: t.search.queryLabel }), 'acao')
     expect(await screen.findByText(t.search.results(1))).toBeInTheDocument()
     const link = screen.getByRole('link', { name: /Ação/ })
-    expect(link).toHaveAttribute('href', `/nota/${n2.id}`)
+    expect(link).toHaveAttribute('href', `/nota/${n2.id}?busca=true`)
     expect(screen.queryByRole('link', { name: /França/ })).toBeNull()
   })
 
@@ -64,5 +64,27 @@ describe('SearchPage', () => {
     renderApp('/busca', ctx)
     await user.type(await screen.findByRole('searchbox'), 'zzz')
     expect(await screen.findByText(t.search.empty)).toBeInTheDocument()
+  })
+
+  it('limita a lista a 100 notas e avisa quantas existem', async () => {
+    const ctx = makeTestCtx()
+    const d = await createDeck(ctx, 'D')
+    for (let i = 0; i < 120; i++) {
+      await createNote(ctx, { deckId: d.id, type: 'basico', front: `n${i}`, back: 'v', tags: [] })
+    }
+    renderApp('/busca', ctx)
+    expect(await screen.findByText(t.search.limited(100, 120))).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /^n\d+/ })).toHaveLength(100)
+  })
+
+  it('salvar uma nota aberta pela busca volta à busca com o filtro mantido', async () => {
+    const user = userEvent.setup()
+    const { ctx } = await setup()
+    renderApp('/busca', ctx)
+    await user.type(await screen.findByRole('searchbox'), 'acao')
+    await user.click(await screen.findByRole('link', { name: /Ação/ }))
+    await user.click(await screen.findByRole('button', { name: t.editor.save }))
+    expect(await screen.findByRole('searchbox')).toHaveValue('acao')
+    expect(await screen.findByText(t.search.results(1))).toBeInTheDocument()
   })
 })

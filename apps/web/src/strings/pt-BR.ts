@@ -78,6 +78,7 @@ export const t = {
     allStatuses: 'Todos os estados',
     status: { new: 'Novo', learning: 'Aprendendo', learned: 'Em revisão', due: 'Vencido' },
     results: (n: number) => `${n} ${n === 1 ? 'nota encontrada' : 'notas encontradas'}`,
+    limited: (shown: number, total: number) => `Mostrando ${shown} de ${total} notas`,
     empty: 'Nenhuma nota encontrada.',
     noNotes: 'Você ainda não tem notas.',
     openLink: 'Buscar',

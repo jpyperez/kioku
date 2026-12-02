@@ -1,6 +1,6 @@
 import type { NoteType } from '@kioku/core'
 import { createNote, deleteNote, getNote, listDecks, updateNote } from '@kioku/data'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { ctx, useLiveData } from '../../data/app-data'
 import { messageOf } from '../../data/messages'
@@ -22,11 +22,15 @@ const selectClass =
 export function NoteEditor({
   noteId,
   deckId: initialDeckId,
+  backToSearch = false,
 }: {
   noteId?: string
   deckId?: string
+  /** Aberta pela busca: salvar ou apagar volta à busca, com os filtros como estavam. */
+  backToSearch?: boolean
 }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const toast = useToast()
   const decks = useLiveData(listDecks)
   const [type, setType] = useState<NoteType>('basico')
@@ -85,7 +89,8 @@ export function NoteEditor({
       if (noteId) {
         await updateNote(ctx, noteId, input)
         setLastDeckId(deckId)
-        await navigate({ to: '/baralhos/$deckId', params: { deckId } })
+        if (backToSearch) router.history.back()
+        else await navigate({ to: '/baralhos/$deckId', params: { deckId } })
       } else {
         await createNote(ctx, input)
         setLastDeckId(deckId)
@@ -292,9 +297,11 @@ export function NoteEditor({
           confirmLabel={t.editor.confirmDelete}
           onConfirm={() => {
             void deleteNote(ctx, noteId).then(() =>
-              deckId
-                ? navigate({ to: '/baralhos/$deckId', params: { deckId } })
-                : navigate({ to: '/baralhos' }),
+              backToSearch
+                ? router.history.back()
+                : deckId
+                  ? navigate({ to: '/baralhos/$deckId', params: { deckId } })
+                  : navigate({ to: '/baralhos' }),
             )
           }}
         />

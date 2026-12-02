@@ -5,7 +5,7 @@ import {
   type SearchStatus,
 } from '@kioku/data'
 import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
 import { TextField } from '../../ui/text-field'
@@ -43,12 +43,33 @@ function Select({
   )
 }
 
-export function SearchPage() {
+export const SEARCH_LIMIT = 100
+
+export interface SearchParams {
+  q?: string
+  deck?: string
+  tag?: string
+  estado?: SearchStatus
+}
+
+export function SearchPage({
+  params,
+  onChange,
+}: {
+  params: SearchParams
+  onChange: (next: SearchParams) => void
+}) {
   const entries = useLiveData(listSearchEntries)
-  const [query, setQuery] = useState('')
-  const [deckId, setDeckId] = useState('')
-  const [tag, setTag] = useState('')
-  const [status, setStatus] = useState('')
+  const query = params.q ?? ''
+  const deckId = params.deck ?? ''
+  const tag = params.tag ?? ''
+  const status = params.estado ?? ''
+  // Filtro vazio some da URL; ids que não existem mais deixam de filtrar sem aviso.
+  const set = (patch: Partial<Record<keyof SearchParams, string>>) => {
+    const next = { ...params, ...patch } as Record<string, string | undefined>
+    for (const k of Object.keys(next)) if (!next[k]) delete next[k]
+    onChange(next as SearchParams)
+  }
 
   const decks = useMemo(() => {
     const m = new Map<string, string>()
@@ -80,40 +101,45 @@ export function SearchPage() {
             type="search"
             label={t.search.queryLabel}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => set({ q: e.target.value })}
           />
           <div className="flex flex-wrap gap-2">
             <Select
               label={t.search.deckLabel}
               value={deckId}
-              onChange={setDeckId}
+              onChange={(v) => set({ deck: v })}
               allLabel={t.search.allDecks}
               options={decks}
             />
             <Select
               label={t.search.tagLabel}
               value={tag}
-              onChange={setTag}
+              onChange={(v) => set({ tag: v })}
               allLabel={t.search.allTags}
               options={tags.map((x) => ({ value: x, label: x }))}
             />
             <Select
               label={t.search.statusLabel}
               value={status}
-              onChange={setStatus}
+              onChange={(v) => set({ estado: v })}
               allLabel={t.search.allStatuses}
               options={STATUSES.map((s) => ({ value: s, label: t.search.status[s] }))}
             />
           </div>
           <p aria-live="polite" className="text-sm text-ink-muted">
-            {hits.length === 0 ? t.search.empty : t.search.results(hits.length)}
+            {hits.length === 0
+              ? t.search.empty
+              : hits.length > SEARCH_LIMIT
+                ? t.search.limited(SEARCH_LIMIT, hits.length)
+                : t.search.results(hits.length)}
           </p>
           <ul className="flex flex-col gap-2">
-            {hits.map((e) => (
+            {hits.slice(0, SEARCH_LIMIT).map((e) => (
               <li key={e.noteId}>
                 <Link
                   to="/nota/$noteId"
                   params={{ noteId: e.noteId }}
+                  search={{ busca: true }}
                   className="flex min-h-14 flex-col justify-center gap-0.5 rounded-card border border-line bg-surface-raised px-3 py-2 focus-visible:outline-2 focus-visible:outline-focus"
                 >
                   <span className="line-clamp-2 font-content text-lg">{e.front}</span>

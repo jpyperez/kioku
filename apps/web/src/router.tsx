@@ -4,6 +4,7 @@ import {
   createRoute,
   createRouter,
   type RouterHistory,
+  useNavigate,
 } from '@tanstack/react-router'
 import { DeckNotesPage } from './features/decks/deck-notes-page'
 import { DecksPage } from './features/decks/decks-page'
@@ -11,7 +12,7 @@ import { NoteEditor } from './features/editor/note-editor'
 import { InvitePage } from './features/invite/invite-page'
 import { ProgressPage } from './features/progress/progress-page'
 import { ReviewPage } from './features/review/review-page'
-import { SearchPage } from './features/search/search-page'
+import { SearchPage, type SearchParams } from './features/search/search-page'
 import { SettingsPage } from './features/settings/settings-page'
 import { TodayPage } from './features/today/today-page'
 import { AppShell } from './shell/app-shell'
@@ -45,6 +46,8 @@ const newNoteRoute = createRoute({
 const noteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/nota/$noteId',
+  validateSearch: (s: Record<string, unknown>): { busca?: true } =>
+    s.busca === true || s.busca === 'true' ? { busca: true } : {},
   component: EditNotePage,
 })
 const reviewRoute = createRoute({
@@ -64,7 +67,19 @@ const progressRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/busca',
-  component: SearchPage,
+  validateSearch: (s: Record<string, unknown>): SearchParams => {
+    const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
+    const estado = ['new', 'learning', 'learned', 'due'].includes(s.estado as string)
+      ? (s.estado as SearchParams['estado'])
+      : undefined
+    return {
+      ...(str(s.q) ? { q: str(s.q) } : {}),
+      ...(str(s.deck) ? { deck: str(s.deck) } : {}),
+      ...(str(s.tag) ? { tag: str(s.tag) } : {}),
+      ...(estado ? { estado } : {}),
+    } as SearchParams
+  },
+  component: SearchRoute,
 })
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -111,7 +126,19 @@ function NewNotePage() {
 
 function EditNotePage() {
   const { noteId } = noteRoute.useParams()
-  return <NoteEditor noteId={noteId} />
+  const { busca } = noteRoute.useSearch()
+  return <NoteEditor noteId={noteId} backToSearch={busca === true} />
+}
+
+function SearchRoute() {
+  const params = searchRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <SearchPage
+      params={params}
+      onChange={(next) => void navigate({ to: '/busca', search: next, replace: true })}
+    />
+  )
 }
 
 export const routeTree = rootRoute.addChildren([
