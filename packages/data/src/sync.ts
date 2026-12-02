@@ -1,8 +1,16 @@
-import type { SyncChanges, SyncResponse, Wire } from '@kioku/core'
+import type { SyncChanges, SyncResponse, SyncTable, Wire } from '@kioku/core'
 import { rebuildCardState } from './cards'
 import { type Ctx, LOCAL_USER_ID } from './ctx'
 import { appendOnlyChanges, lwwChanges, settingsChange } from './merge-table'
 import { ackOutbox, captureSuppressed, listOutbox, type OutboxRow } from './outbox'
+import { SyncError } from './sync-error'
+
+/** Registro que o servidor recusou (HTTP 400) e saiu da fila; continua na sua tabela. */
+export interface RejectedRecord {
+  table: SyncTable
+  id: string
+  at: number
+}
 
 function stripUserId<T extends { userId: string }>(r: T): Wire<T> {
   const { userId: _userId, ...wire } = r
@@ -61,13 +69,25 @@ export async function collectPush(
 
 /**
  * Mescla a resposta do servidor com o banco (LWW / união), reescrevendo `userId` para o local,
- * sem enfileirar nada, grava o cursor e reconstrói `cardState` se algo mudou.
+ * sem enfileirar nada, grava o cursor e reconstrói `cardState` se algo mudou (com
+ * `rebuild: false` quem chama reconstrói depois: o `syncOnce` faz isso uma vez por ciclo).
+ *
+ * Dentro da transação relê `meta.accountId`: se o aparelho não está mais vinculado à conta da
+ * resposta (ex.: `clearLocalData` entre a resposta e o apply), lança
+ * `SyncError('account_mismatch')` sem aplicar nada.
  * Não pode ser chamada dentro de uma transação do Dexie.
  */
-export async function applyPull(ctx: Ctx, res: SyncResponse): Promise<{ changed: number }> {
+export async function applyPull(
+  ctx: Ctx,
+  res: SyncResponse,
+  opts: { rebuild?: boolean } = {},
+): Promise<{ changed: number }> {
   const { db } = ctx
   const c = res.changes
   return captureSuppressed(db, async () => {
+    const bound = (await db.meta.get('accountId'))?.value
+    if (bound !== res.accountId) throw new SyncError('account_mismatch')
+
     const decks = await lwwChanges(db.decks, c.decks.map(withLocalUser))
     const notes = await lwwChanges(db.notes, c.notes.map(withLocalUser))
     const reviewLogs = await appendOnlyChanges(db.reviewLogs, c.reviewLogs.map(withLocalUser))
@@ -88,8 +108,43 @@ export async function applyPull(ctx: Ctx, res: SyncResponse): Promise<{ changed:
       reviewLogs.length +
       dayMarks.length +
       (settings === null ? 0 : 1)
-    if (changed > 0) await rebuildCardState(ctx)
+    if (changed > 0 && opts.rebuild !== false) await rebuildCardState(ctx)
     return { changed }
+  })
+}
+
+async function readRejected(ctx: Ctx): Promise<RejectedRecord[]> {
+  const v = (await ctx.db.meta.get('rejected'))?.value
+  return Array.isArray(v) ? (v as RejectedRecord[]) : []
+}
+
+/**
+ * Tira da fila uma linha que o servidor recusou sozinha e a anota em `meta.rejected` (uma entrada
+ * por registro). Se a linha foi recapturada depois do envio (`n` mudou), nada muda: a edição nova
+ * sobe no próximo lote.
+ */
+export async function quarantineOutboxRow(ctx: Ctx, row: OutboxRow): Promise<void> {
+  const { db } = ctx
+  await db.transaction('rw', db.outbox, db.meta, async () => {
+    if ((await db.outbox.get(row.key))?.n !== row.n) return
+    await db.outbox.delete(row.key)
+    const list = (await readRejected(ctx)).filter(
+      (r) => !(r.table === row.table && r.id === row.id),
+    )
+    list.push({ table: row.table, id: row.id, at: ctx.now() })
+    await db.meta.put({ key: 'rejected', value: list })
+  })
+}
+
+/** Registros que subiram com sucesso deixam de constar como recusados. */
+export async function clearRejected(ctx: Ctx, sent: OutboxRow[]): Promise<void> {
+  const { db } = ctx
+  await db.transaction('rw', db.meta, async () => {
+    const list = await readRejected(ctx)
+    if (list.length === 0) return
+    const ok = new Set(sent.map((r) => `${r.table}:${r.id}`))
+    const rest = list.filter((r) => !ok.has(`${r.table}:${r.id}`))
+    if (rest.length !== list.length) await db.meta.put({ key: 'rejected', value: rest })
   })
 }
 
@@ -98,19 +153,23 @@ export async function getSyncState(ctx: Ctx): Promise<{
   cursor: number
   lastSyncAt: number | null
   pending: number
+  /** Alterações que o servidor recusou e saíram da fila (ver `quarantineOutboxRow`). */
+  rejectedCount: number
 }> {
   const { db } = ctx
-  const [accountId, cursor, lastSyncAt, pending] = await Promise.all([
+  const [accountId, cursor, lastSyncAt, pending, rejected] = await Promise.all([
     db.meta.get('accountId'),
     db.meta.get('syncCursor'),
     db.meta.get('lastSyncAt'),
     db.outbox.count(),
+    readRejected(ctx),
   ])
   return {
     accountId: (accountId?.value as string | undefined) ?? null,
     cursor: (cursor?.value as number | undefined) ?? 0,
     lastSyncAt: (lastSyncAt?.value as number | undefined) ?? null,
     pending,
+    rejectedCount: rejected.length,
   }
 }
 
@@ -122,6 +181,6 @@ export async function clearLocalData(ctx: Ctx): Promise<void> {
       await t.clear()
     }
     await db.outbox.clear()
-    await db.meta.bulkDelete(['accountId', 'syncCursor', 'lastSyncAt'])
+    await db.meta.bulkDelete(['accountId', 'syncCursor', 'lastSyncAt', 'rejected'])
   })
 }

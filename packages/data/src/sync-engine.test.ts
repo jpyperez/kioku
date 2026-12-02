@@ -32,6 +32,8 @@ class FakeServer implements SyncTransport {
   responseAccountId: string | null = null
   /** Se definido, força `nextCursor`/`hasMore` da resposta. */
   forceCursor: { nextCursor: number; hasMore: boolean } | null = null
+  /** Ids que o servidor recusa com 400 (`rejected`), como o zod faria com um registro inválido. */
+  readonly rejectIds = new Set<string>()
   inFlight = 0
   maxInFlight = 0
 
@@ -45,6 +47,14 @@ class FakeServer implements SyncTransport {
     try {
       if (this.failWith) throw this.failWith
       this.calls.push(structuredClone(req))
+      const ids = [
+        ...req.changes.decks,
+        ...req.changes.notes,
+        ...req.changes.reviewLogs,
+        ...req.changes.dayMarks,
+      ].map((r) => r.id)
+      if (req.changes.settings !== null) ids.push('settings')
+      if (ids.some((id) => this.rejectIds.has(id))) throw new SyncError('rejected')
       await this.onSync?.()
       for (const d of req.changes.decks) this.decks.set(d.id, d)
       for (const n of req.changes.notes) this.notes.set(n.id, n)
@@ -64,6 +74,17 @@ class FakeServer implements SyncTransport {
     }
   }
 }
+
+const logs = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `log-${i}`,
+    userId: 'local',
+    cardId: 'c',
+    rating: 3 as const,
+    reviewedAt: i,
+    durationMs: 1,
+    studyDay: '2026-01-05',
+  }))
 
 async function seedNote(ctx: Ctx) {
   const d = await createDeck(ctx, 'A')
@@ -159,6 +180,185 @@ describe('syncOnce', () => {
     expect((err as SyncError).code).toBe('server')
     expect(calls).toBe(3) // 4 → 2 → 1
     expect((await getSyncState(ctx)).pending).toBe(2)
+  })
+
+  it('envia a conta vinculada em todo pedido', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.reviewLogs.bulkPut(logs(5))
+    await syncOnce(ctx, server, { batchSize: 2 })
+    expect(server.calls.length).toBeGreaterThan(1)
+    expect(server.calls.every((c) => c.accountId === 'a')).toBe(true)
+  })
+
+  it('rejected (400) divide o lote e isola só o registro recusado, sem perder os bons', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.reviewLogs.bulkPut(logs(10))
+    server.rejectIds.add('log-5')
+    const res = await syncOnce(ctx, server, { batchSize: 8 })
+    expect(res.pushed).toBe(9)
+    expect([...server.reviewLogs.keys()].sort()).toEqual(
+      logs(10)
+        .map((l) => l.id)
+        .filter((id) => id !== 'log-5')
+        .sort(),
+    )
+    expect(server.duplicates).toBe(0)
+    // 8 → recusado; 4 aceitos; 4 → recusado; 2 → recusado; 1 → isolado; o resto volta ao lote cheio
+    expect(server.calls.length).toBeLessThanOrEqual(8)
+    const state = await getSyncState(ctx)
+    expect(state.pending).toBe(0)
+    expect(state.rejectedCount).toBe(1)
+    const rejected = (await ctx.db.meta.get('rejected'))?.value
+    expect(rejected).toEqual([{ table: 'reviewLogs', id: 'log-5', at: ctx.now() }])
+    // o registro continua na tabela local
+    expect(await ctx.db.reviewLogs.get('log-5')).toBeDefined()
+    // ciclo seguinte não reenvia o isolado
+    server.calls.length = 0
+    await syncOnce(ctx, server)
+    expect(server.calls.flatMap((c) => c.changes.reviewLogs)).toEqual([])
+  })
+
+  it('vários registros recusados: todos isolados, laço termina', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.reviewLogs.bulkPut(logs(7))
+    for (const id of ['log-0', 'log-3', 'log-6']) server.rejectIds.add(id)
+    let calls = 0
+    const realSync = server.sync.bind(server)
+    server.sync = async (req) => {
+      calls += 1
+      if (calls > 50) throw new Error('laço infinito')
+      return realSync(req)
+    }
+    const res = await syncOnce(ctx, server, { batchSize: 4 })
+    expect(res.pushed).toBe(4)
+    expect(server.reviewLogs.size).toBe(4)
+    const state = await getSyncState(ctx)
+    expect(state.pending).toBe(0)
+    expect(state.rejectedCount).toBe(3)
+  })
+
+  it('settings recusado também é isolado', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await seedNote(ctx)
+    await ctx.db.settings.put({
+      userId: 'local',
+      timezone: 'UTC',
+      dayRolloverHour: 4,
+      dailyGoal: { target: 20, orClearDue: true },
+      targetRetention: 0.9,
+      newPerDay: 3_000_000_000,
+      fsrsParams: null,
+      reminderAt: null,
+      updatedAt: 1,
+    })
+    server.rejectIds.add('settings')
+    await syncOnce(ctx, server)
+    expect(server.decks.size).toBe(1)
+    expect(server.notes.size).toBe(1)
+    const state = await getSyncState(ctx)
+    expect(state.pending).toBe(0)
+    expect(state.rejectedCount).toBe(1)
+    expect((await ctx.db.meta.get('rejected'))?.value).toMatchObject([
+      { table: 'settings', id: 'local' },
+    ])
+  })
+
+  it('registro isolado que depois sobe com sucesso sai da lista de recusados', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    const { n } = await seedNote(ctx)
+    server.rejectIds.add(n.id)
+    await syncOnce(ctx, server)
+    expect((await getSyncState(ctx)).rejectedCount).toBe(1)
+    server.rejectIds.clear()
+    ctx.advance(1000)
+    await updateNote(ctx, n.id, { front: 'corrigida' })
+    await syncOnce(ctx, server)
+    expect(server.notes.get(n.id)).toMatchObject({ front: 'corrigida' })
+    expect((await getSyncState(ctx)).rejectedCount).toBe(0)
+  })
+
+  it('rejected num pedido sem push (só pull) vira server, sem isolar nada', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.meta.put({ key: 'accountId', value: 'a' })
+    server.failWith = new SyncError('rejected')
+    await expect(syncOnce(ctx, server)).rejects.toMatchObject({ code: 'server' })
+    expect((await getSyncState(ctx)).rejectedCount).toBe(0)
+  })
+
+  it('clearLocalData entre a resposta e o apply: aborta sem aplicar nem confirmar', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await seedNote(ctx)
+    server.pages = [
+      { ...empty(), decks: [{ id: 'remoto', name: 'r', updatedAt: 5, deletedAt: null }] },
+    ]
+    server.onSync = async () => {
+      server.onSync = null
+      await clearLocalData(ctx)
+    }
+    await expect(syncOnce(ctx, server)).rejects.toMatchObject({ code: 'account_mismatch' })
+    expect(await ctx.db.decks.count()).toBe(0)
+    expect((await getSyncState(ctx)).accountId).toBeNull()
+    expect((await getSyncState(ctx)).cursor).toBe(0)
+  })
+
+  it('várias páginas de pull reconstroem cardState uma única vez, no fim do ciclo', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    const page = (id: string): SyncChanges => ({
+      ...empty(),
+      decks: [{ id: `d-${id}`, name: id, updatedAt: 5, deletedAt: null }],
+      notes: [
+        {
+          id: `n-${id}`,
+          deckId: `d-${id}`,
+          type: 'basico',
+          front: id,
+          back: '',
+          tags: [],
+          createdAt: 5,
+          updatedAt: 5,
+          deletedAt: null,
+        },
+      ],
+    })
+    server.pages = [page('x'), page('y'), page('z')]
+    let rebuilds = 0
+    const table = ctx.db.cardState
+    const clear = table.clear.bind(table)
+    table.clear = () => {
+      rebuilds += 1
+      return clear()
+    }
+    await syncOnce(ctx, server)
+    expect(server.calls).toHaveLength(3)
+    expect(rebuilds).toBe(1)
+    expect((await ctx.db.cardState.toArray()).map((c) => c.noteId).sort()).toEqual([
+      'n-x',
+      'n-y',
+      'n-z',
+    ])
+  })
+
+  it('ciclo sem mudanças no pull não reconstrói cardState', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.meta.put({ key: 'accountId', value: 'a' })
+    let rebuilds = 0
+    const table = ctx.db.cardState
+    const clear = table.clear.bind(table)
+    table.clear = () => {
+      rebuilds += 1
+      return clear()
+    }
+    await syncOnce(ctx, server)
+    expect(rebuilds).toBe(0)
   })
 
   it('edição durante o voo continua na fila e sobe no sync seguinte', async () => {

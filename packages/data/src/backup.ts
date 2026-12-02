@@ -1,6 +1,9 @@
 import {
   type DayMark,
   type Deck,
+  isInt4NonNegative,
+  isWellFormedText,
+  LIMITS,
   type Note,
   type NoteType,
   normalizeTags,
@@ -64,14 +67,21 @@ function obj(v: unknown, where: string): Obj {
   return v as Obj
 }
 
-function str(o: Obj, key: string, where: string): string {
-  const v = o[key]
-  if (typeof v !== 'string') fail(where, `campo "${key}" deve ser texto.`)
+function text(v: string, key: string, where: string, max: number): string {
+  if (v.length > max) fail(where, `campo "${key}" passa de ${max} caracteres.`)
+  if (!isWellFormedText(v)) fail(where, `campo "${key}" tem caracteres inválidos.`)
   return v
 }
 
+/** Texto com o limite de tamanho do servidor e sem NUL nem surrogates soltos. */
+function str(o: Obj, key: string, where: string, max: number = LIMITS.noteText): string {
+  const v = o[key]
+  if (typeof v !== 'string') fail(where, `campo "${key}" deve ser texto.`)
+  return text(v, key, where, max)
+}
+
 function id(o: Obj, key: string, where: string): string {
-  const v = str(o, key, where)
+  const v = str(o, key, where, LIMITS.idLength)
   if (v === '') fail(where, `campo "${key}" não pode ser vazio.`)
   return v
 }
@@ -82,8 +92,25 @@ function num(o: Obj, key: string, where: string): number {
   return v
 }
 
-function numOrNull(o: Obj, key: string, where: string): number | null {
-  return o[key] === null ? null : num(o, key, where)
+/** Instante em ms: inteiro maior ou igual a 0, como o servidor exige. */
+function ms(o: Obj, key: string, where: string): number {
+  const v = num(o, key, where)
+  if (!Number.isInteger(v) || v < 0)
+    fail(where, `campo "${key}" deve ser inteiro maior ou igual a 0.`)
+  return v
+}
+
+function msOrNull(o: Obj, key: string, where: string): number | null {
+  return o[key] === null ? null : ms(o, key, where)
+}
+
+/** Inteiro de 0 ao máximo do int4 (coluna `integer` do servidor). */
+function int4(o: Obj, key: string, where: string): number {
+  const v = num(o, key, where)
+  if (!isInt4NonNegative(v)) {
+    fail(where, `campo "${key}" deve ser inteiro entre 0 e ${LIMITS.int4Max}.`)
+  }
+  return v
 }
 
 function bool(o: Obj, key: string, where: string): boolean {
@@ -106,29 +133,36 @@ function arr(o: Obj, key: string): unknown[] {
 
 // Cada parser devolve um registro novo, só com os campos conhecidos e `userId` local.
 
+function userId(o: Obj, where: string): void {
+  if (typeof o.userId !== 'string') fail(where, 'campo "userId" deve ser texto.')
+}
+
 function parseDeck(v: unknown, i: number): Deck {
   const w = `decks[${i}]`
   const o = obj(v, w)
-  str(o, 'userId', w)
+  userId(o, w)
   return {
     id: id(o, 'id', w),
     userId: LOCAL_USER_ID,
-    name: str(o, 'name', w),
-    updatedAt: num(o, 'updatedAt', w),
-    deletedAt: numOrNull(o, 'deletedAt', w),
+    name: str(o, 'name', w, LIMITS.deckName),
+    updatedAt: ms(o, 'updatedAt', w),
+    deletedAt: msOrNull(o, 'deletedAt', w),
   }
 }
 
 function parseNote(v: unknown, i: number): Note {
   const w = `notes[${i}]`
   const o = obj(v, w)
-  str(o, 'userId', w)
+  userId(o, w)
   const type = str(o, 'type', w)
   if (!(NOTE_TYPES as readonly string[]).includes(type)) fail(w, `tipo de nota "${type}" inválido.`)
   const tags = o.tags
   if (!Array.isArray(tags) || !tags.every((t) => typeof t === 'string')) {
     fail(w, 'campo "tags" deve ser uma lista de textos.')
   }
+  const normalized = normalizeTags(tags as string[])
+  if (normalized.length > LIMITS.maxTags) fail(w, `no máximo ${LIMITS.maxTags} etiquetas.`)
+  for (const t of normalized) text(t, 'tags', w, LIMITS.tagLength)
   return {
     id: id(o, 'id', w),
     userId: LOCAL_USER_ID,
@@ -136,17 +170,17 @@ function parseNote(v: unknown, i: number): Note {
     type: type as NoteType,
     front: str(o, 'front', w),
     back: str(o, 'back', w),
-    tags: normalizeTags(tags as string[]),
-    createdAt: num(o, 'createdAt', w),
-    updatedAt: num(o, 'updatedAt', w),
-    deletedAt: numOrNull(o, 'deletedAt', w),
+    tags: normalized,
+    createdAt: ms(o, 'createdAt', w),
+    updatedAt: ms(o, 'updatedAt', w),
+    deletedAt: msOrNull(o, 'deletedAt', w),
   }
 }
 
 function parseReviewLog(v: unknown, i: number): ReviewLog {
   const w = `reviewLogs[${i}]`
   const o = obj(v, w)
-  str(o, 'userId', w)
+  userId(o, w)
   const rating = num(o, 'rating', w)
   if (![1, 2, 3, 4].includes(rating)) fail(w, 'campo "rating" deve ser 1, 2, 3 ou 4.')
   return {
@@ -154,8 +188,8 @@ function parseReviewLog(v: unknown, i: number): ReviewLog {
     userId: LOCAL_USER_ID,
     cardId: id(o, 'cardId', w),
     rating: rating as Rating,
-    reviewedAt: num(o, 'reviewedAt', w),
-    durationMs: num(o, 'durationMs', w),
+    reviewedAt: ms(o, 'reviewedAt', w),
+    durationMs: int4(o, 'durationMs', w),
     studyDay: studyDay(o, 'studyDay', w),
   }
 }
@@ -163,12 +197,12 @@ function parseReviewLog(v: unknown, i: number): ReviewLog {
 function parseDayMark(v: unknown, i: number): DayMark {
   const w = `dayMarks[${i}]`
   const o = obj(v, w)
-  str(o, 'userId', w)
+  userId(o, w)
   return {
     id: id(o, 'id', w),
     userId: LOCAL_USER_ID,
     studyDay: studyDay(o, 'studyDay', w),
-    goalMetAt: num(o, 'goalMetAt', w),
+    goalMetAt: ms(o, 'goalMetAt', w),
   }
 }
 
@@ -176,7 +210,7 @@ function parseSettings(v: unknown): Settings | null {
   if (v === null) return null
   const w = 'settings'
   const o = obj(v, w)
-  str(o, 'userId', w)
+  userId(o, w)
   const goal = obj(o.dailyGoal, `${w}.dailyGoal`)
   const fsrs = o.fsrsParams
   if (
@@ -189,9 +223,10 @@ function parseSettings(v: unknown): Settings | null {
   if (reminderAt !== null && typeof reminderAt !== 'string') {
     fail(w, 'campo "reminderAt" deve ser nulo ou texto.')
   }
+  if (reminderAt !== null) text(reminderAt, 'reminderAt', w, LIMITS.reminderAt)
   const s: Settings = {
     userId: LOCAL_USER_ID,
-    timezone: str(o, 'timezone', w),
+    timezone: str(o, 'timezone', w, LIMITS.timezone),
     dayRolloverHour: num(o, 'dayRolloverHour', w),
     dailyGoal: {
       target: num(goal, 'target', `${w}.dailyGoal`),
@@ -201,7 +236,7 @@ function parseSettings(v: unknown): Settings | null {
     newPerDay: num(o, 'newPerDay', w),
     fsrsParams: fsrs === null ? null : [...(fsrs as number[])],
     reminderAt,
-    updatedAt: num(o, 'updatedAt', w),
+    updatedAt: ms(o, 'updatedAt', w),
   }
   try {
     validateSettings(s)

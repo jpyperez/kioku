@@ -21,6 +21,20 @@ describe('createDeck', () => {
   })
 })
 
+describe('limites do nome do baralho', () => {
+  it('nome acima de 500 caracteres ou mal formado lança invalid_name (criar e renomear)', async () => {
+    const ctx = createTestCtx()
+    for (const name of ['x'.repeat(501), 'a\u0000b', 'a\uD800']) {
+      await expect(createDeck(ctx, name)).rejects.toMatchObject({ code: 'invalid_name' })
+    }
+    expect(await ctx.db.decks.count()).toBe(0)
+    const d = await createDeck(ctx, 'x'.repeat(500))
+    await expect(renameDeck(ctx, d.id, 'y'.repeat(501))).rejects.toMatchObject({
+      code: 'invalid_name',
+    })
+  })
+})
+
 describe('renameDeck', () => {
   it('troca o nome e atualiza updatedAt', async () => {
     const ctx = createTestCtx()

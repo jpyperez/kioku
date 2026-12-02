@@ -148,6 +148,75 @@ describe('importBackup', () => {
     ['objeto vazio', {}],
     ['formatVersion 2', { ...baseBackup(), formatVersion: 2 }],
     ['log com rating 9', baseBackup({ reviewLogs: [{ ...log(), rating: 9 as 1 }] })],
+    // Limites do servidor: um registro que ele recusaria travaria o sync deste aparelho.
+    ['durationMs fracionário', baseBackup({ reviewLogs: [log({ durationMs: 1.5 })] })],
+    ['durationMs negativo', baseBackup({ reviewLogs: [log({ durationMs: -1 })] })],
+    ['durationMs acima de int4', baseBackup({ reviewLogs: [log({ durationMs: 2_147_483_648 })] })],
+    ['reviewedAt negativo', baseBackup({ reviewLogs: [log({ reviewedAt: -1 })] })],
+    ['updatedAt fracionário', baseBackup({ notes: [note({ updatedAt: 100.5 })] })],
+    ['createdAt negativo', baseBackup({ notes: [note({ createdAt: -5 })] })],
+    ['deletedAt fracionário', baseBackup({ notes: [note({ deletedAt: 1.5 })] })],
+    ['front acima de 100 000', baseBackup({ notes: [note({ front: 'x'.repeat(100_001) })] })],
+    ['back acima de 100 000', baseBackup({ notes: [note({ back: 'x'.repeat(100_001) })] })],
+    [
+      '51 etiquetas',
+      baseBackup({ notes: [note({ tags: Array.from({ length: 51 }, (_, i) => `t${i}`) })] }),
+    ],
+    ['etiqueta com 201 caracteres', baseBackup({ notes: [note({ tags: ['t'.repeat(201)] })] })],
+    ['NUL no front', baseBackup({ notes: [note({ front: 'a\u0000b' })] })],
+    ['surrogate solto no back', baseBackup({ notes: [note({ back: 'a\uD800' })] })],
+    ['id com 101 caracteres', baseBackup({ notes: [note({ id: 'x'.repeat(101) })] })],
+    ['cardId com 101 caracteres', baseBackup({ reviewLogs: [log({ cardId: 'c'.repeat(101) })] })],
+    [
+      'nome de baralho com 501 caracteres',
+      baseBackup({
+        decks: [{ id: 'd', userId: 'u', name: 'x'.repeat(501), updatedAt: 1, deletedAt: null }],
+      }),
+    ],
+    [
+      'nome de baralho com surrogate solto',
+      baseBackup({
+        decks: [{ id: 'd', userId: 'u', name: '\uDC00', updatedAt: 1, deletedAt: null }],
+      }),
+    ],
+    [
+      'goalMetAt fracionário',
+      baseBackup({ dayMarks: [{ id: 'm', userId: 'u', studyDay: '2026-01-05', goalMetAt: 1.5 }] }),
+    ],
+    [
+      'newPerDay acima de int4',
+      {
+        ...baseBackup(),
+        settings: {
+          userId: 'u',
+          timezone: 'UTC',
+          dayRolloverHour: 4,
+          dailyGoal: { target: 20, orClearDue: true },
+          targetRetention: 0.9,
+          newPerDay: 2_147_483_648,
+          fsrsParams: null,
+          reminderAt: null,
+          updatedAt: 1,
+        },
+      },
+    ],
+    [
+      'settings.updatedAt negativo',
+      {
+        ...baseBackup(),
+        settings: {
+          userId: 'u',
+          timezone: 'UTC',
+          dayRolloverHour: 4,
+          dailyGoal: { target: 20, orClearDue: true },
+          targetRetention: 0.9,
+          newPerDay: 20,
+          fsrsParams: null,
+          reminderAt: null,
+          updatedAt: -1,
+        },
+      },
+    ],
     [
       'nota sem deckId',
       baseBackup({
@@ -205,6 +274,24 @@ describe('importBackup', () => {
     expect(err).toMatchObject({ code: 'invalid_backup' })
     const t = await tables(ctx)
     for (const rows of Object.values(t)) expect(rows).toEqual([])
+  })
+
+  it('valores exatamente nos limites do servidor são aceitos', async () => {
+    const ctx = createTestCtx()
+    const counts = await importBackup(
+      ctx,
+      baseBackup({
+        decks: [{ id: 'd1', userId: 'u', name: 'x'.repeat(500), updatedAt: 1, deletedAt: null }],
+        notes: [
+          note({
+            front: 'x'.repeat(100_000),
+            tags: Array.from({ length: 50 }, (_, i) => `${i}`.padEnd(200, 't')),
+          }),
+        ],
+        reviewLogs: [log({ durationMs: 2_147_483_647 })],
+      }),
+    )
+    expect(counts).toEqual({ decks: 1, notes: 1, reviewLogs: 1, dayMarks: 0 })
   })
 
   it('backup inválido com registros válidos antes do erro não altera um banco populado', async () => {

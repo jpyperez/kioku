@@ -225,6 +225,14 @@ describe('reviewCard', () => {
     expect(await ctx.db.reviewLogs.count()).toBe(0)
   })
 
+  it('duração acima do int4 é limitada ao máximo (o servidor recusaria o log)', async () => {
+    const { ctx, addCard } = await setup()
+    const id = await addCard()
+    const { log } = await reviewCard(ctx, id, 3, 3_000_000_000)
+    expect(log.durationMs).toBe(2_147_483_647)
+    expect((await ctx.db.reviewLogs.get(log.id))?.durationMs).toBe(2_147_483_647)
+  })
+
   it('atomicidade: falha ao gravar o cardState não deixa ReviewLog', async () => {
     const { ctx, addCard } = await setup({ target: 1, orClearDue: false })
     const id = await addCard()

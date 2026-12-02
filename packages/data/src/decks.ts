@@ -1,4 +1,4 @@
-import { type Deck, newId } from '@kioku/core'
+import { type Deck, isWellFormedText, LIMITS, newId } from '@kioku/core'
 import { noteWriteTables, reconcileNoteCards } from './cards'
 import { type Ctx, LOCAL_USER_ID } from './ctx'
 import { DataError } from './errors'
@@ -6,6 +6,15 @@ import { DataError } from './errors'
 function validName(name: string): string {
   const trimmed = name.trim()
   if (trimmed === '') throw new DataError('invalid_name', 'O nome do baralho não pode ficar vazio.')
+  if (trimmed.length > LIMITS.deckName) {
+    throw new DataError(
+      'invalid_name',
+      `O nome do baralho pode ter no máximo ${LIMITS.deckName} caracteres.`,
+    )
+  }
+  if (!isWellFormedText(trimmed)) {
+    throw new DataError('invalid_name', 'O nome do baralho tem caracteres inválidos.')
+  }
   return trimmed
 }
 

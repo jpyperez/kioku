@@ -6,6 +6,7 @@ import { createNote } from './notes'
 import { ackOutbox, enqueueAll, listOutbox } from './outbox'
 import { saveSettings } from './settings'
 import { applyPull, clearLocalData, collectPush, getSyncState } from './sync'
+import { SyncError } from './sync-error'
 import { createTestCtx } from './test-utils'
 
 const empty = (): SyncChanges => ({
@@ -34,6 +35,13 @@ const wireDeck = (
   updatedAt,
   deletedAt,
 })
+
+/** Banco já vinculado à conta (`acc-1` por padrão), como o `syncOnce` deixa antes do pull. */
+async function linkedCtx(accountId = 'acc-1') {
+  const ctx = createTestCtx()
+  await ctx.db.meta.put({ key: 'accountId', value: accountId })
+  return ctx
+}
 
 async function clearOutbox(ctx: Ctx): Promise<void> {
   await ackOutbox(ctx, await listOutbox(ctx, 10_000))
@@ -71,8 +79,48 @@ describe('collectPush', () => {
 })
 
 describe('applyPull', () => {
+  it('aborta sem aplicar se a conta vinculada não é a da resposta (clearLocalData no meio)', async () => {
+    const ctx = await linkedCtx()
+    await clearLocalData(ctx)
+    const err = await applyPull(ctx, response({ decks: [wireDeck('d', 'A', 5)] })).catch(
+      (e: unknown) => e,
+    )
+    expect(err).toBeInstanceOf(SyncError)
+    expect(err).toMatchObject({ code: 'account_mismatch' })
+    expect(await ctx.db.decks.count()).toBe(0)
+    expect(await ctx.db.meta.get('syncCursor')).toBeUndefined()
+  })
+
+  it('aborta se a conta vinculada é outra', async () => {
+    const ctx = await linkedCtx('acc-2')
+    await expect(
+      applyPull(ctx, response({ decks: [wireDeck('d', 'A', 5)] })),
+    ).rejects.toMatchObject({ code: 'account_mismatch' })
+    expect(await ctx.db.decks.count()).toBe(0)
+  })
+
+  it('com rebuild: false não reconstrói cardState', async () => {
+    const ctx = await linkedCtx()
+    const d = await createDeck(ctx, 'A')
+    await clearOutbox(ctx)
+    const note = {
+      id: 'n',
+      deckId: d.id,
+      type: 'basico' as const,
+      front: 'f',
+      back: 'v',
+      tags: [],
+      createdAt: 5,
+      updatedAt: 5,
+      deletedAt: null,
+    }
+    const res = await applyPull(ctx, response({ notes: [note] }), { rebuild: false })
+    expect(res.changed).toBe(1)
+    expect(await ctx.db.cardState.count()).toBe(0)
+  })
+
   it('registro mais novo substitui o local, reescrevendo userId', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     const d = await createDeck(ctx, 'Velho')
     const res = await applyPull(
       ctx,
@@ -83,7 +131,7 @@ describe('applyPull', () => {
   })
 
   it('registro mais velho não muda nada', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     const d = await createDeck(ctx, 'Atual')
     const res = await applyPull(
       ctx,
@@ -94,7 +142,7 @@ describe('applyPull', () => {
   })
 
   it('tombstone do servidor vence edição local', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     const d = await createDeck(ctx, 'A')
     ctx.advance(1000)
     await renameDeck(ctx, d.id, 'Editado')
@@ -104,7 +152,7 @@ describe('applyPull', () => {
   })
 
   it('ReviewLog novo vira linha local e reconstrói o cardState', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     const d = await createDeck(ctx, 'A')
     const note = await createNote(ctx, {
       deckId: d.id,
@@ -131,7 +179,7 @@ describe('applyPull', () => {
   })
 
   it('não deixa nada na fila e grava o cursor', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     await applyPull(
       ctx,
       response({
@@ -144,7 +192,7 @@ describe('applyPull', () => {
   })
 
   it('settings do servidor viram a linha local', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     const local = await saveSettings(ctx, { newPerDay: 5 })
     await clearOutbox(ctx)
     const { userId: _u, ...wire } = local
@@ -157,7 +205,7 @@ describe('applyPull', () => {
   })
 
   it('reaplicar a mesma resposta é idempotente', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     const res = response({ decks: [wireDeck('x', 'X', 5)] })
     expect((await applyPull(ctx, res)).changed).toBe(1)
     expect((await applyPull(ctx, res)).changed).toBe(0)
@@ -165,7 +213,7 @@ describe('applyPull', () => {
   })
 
   it('reaplicar ReviewLogs e DayMarks é idempotente e não mexe na fila', async () => {
-    const ctx = createTestCtx()
+    const ctx = await linkedCtx()
     const d = await createDeck(ctx, 'A')
     const note = await createNote(ctx, {
       deckId: d.id,
@@ -206,6 +254,7 @@ describe('getSyncState e clearLocalData', () => {
       cursor: 0,
       lastSyncAt: null,
       pending: 0,
+      rejectedCount: 0,
     })
   })
 
@@ -216,12 +265,20 @@ describe('getSyncState e clearLocalData', () => {
       { key: 'accountId', value: 'acc-1' },
       { key: 'syncCursor', value: 3 },
       { key: 'lastSyncAt', value: 99 },
+      {
+        key: 'rejected',
+        value: [
+          { table: 'decks', id: 'x', at: 1 },
+          { table: 'notes', id: 'y', at: 2 },
+        ],
+      },
     ])
     expect(await getSyncState(ctx)).toEqual({
       accountId: 'acc-1',
       cursor: 3,
       lastSyncAt: 99,
       pending: 1,
+      rejectedCount: 2,
     })
   })
 
@@ -236,6 +293,7 @@ describe('getSyncState e clearLocalData', () => {
       { key: 'accountId', value: 'acc-1' },
       { key: 'syncCursor', value: 3 },
       { key: 'lastSyncAt', value: 99 },
+      { key: 'rejected', value: [{ table: 'decks', id: 'x', at: 1 }] },
     ])
     await clearLocalData(ctx)
     for (const t of ctx.db.tables) {
