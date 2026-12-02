@@ -6,6 +6,7 @@ import { useLiveData } from '../../data/app-data'
 import { RichText } from '../../rich-text/rich-text'
 import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
+import { cardTextClass, cardTextSize } from './card-text-size'
 import { GradeButtons } from './grade-buttons'
 import { SessionEnd } from './session-end'
 import { useReviewSession } from './use-review-session'
@@ -105,12 +106,15 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
             <span className="sr-only">{t.review.cardAnnounce(state.index + 1, state.total)}</span>
             <RichText
               source={state.card.front}
-              className={state.status === 'answered' ? 'opacity-60' : ''}
+              className={`${cardTextClass(cardTextSize(state.card.front))} ${state.status === 'answered' ? 'opacity-60' : ''}`.trim()}
             />
             {state.status === 'answered' ? (
               <>
                 <hr className="border-line" />
-                <RichText source={state.card.back} />
+                <RichText
+                  source={state.card.back}
+                  className={cardTextClass(cardTextSize(state.card.back))}
+                />
               </>
             ) : null}
           </div>

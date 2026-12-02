@@ -102,3 +102,38 @@ describe('ReviewPage', () => {
     expect(deck.name).toBe('Inglês')
   })
 })
+
+describe('ReviewPage · tamanho do texto', () => {
+  async function renderWithFront(front: string) {
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Coreano')
+    await createNote(ctx, { deckId: deck.id, type: 'basico', front, back: 'b', tags: [] })
+    renderApp('/revisao', ctx)
+    return front.trim()
+  }
+
+  it('um caractere só aparece centralizado e grande', async () => {
+    await renderWithFront('파')
+    const text = await screen.findByText('파')
+    expect(text.closest('.rich-text')).toHaveClass('text-center')
+  })
+
+  it('texto médio também centraliza e texto longo mantém o tamanho padrão', async () => {
+    await renderWithFront('frente média')
+    expect((await screen.findByText('frente média')).closest('.rich-text')).toHaveClass(
+      'text-center',
+    )
+  })
+
+  it('texto longo não é centralizado nem ampliado', async () => {
+    const long = 'uma frase bem longa com muito mais de quarenta caracteres no total'
+    await renderWithFront(long)
+    expect((await screen.findByText(long)).closest('.rich-text')).not.toHaveClass('text-center')
+  })
+
+  it('o contêiner do cartão rola quando os dois lados são enormes', async () => {
+    await renderWithFront('파')
+    await screen.findByText('파')
+    expect(document.querySelector('.review-card')).toHaveClass('overflow-y-auto')
+  })
+})
