@@ -269,6 +269,20 @@ Responsável por — e coberto por testes antes do código:
 
 **Limites aceitos:** o sync resolve configurações por registro inteiro (LWW), então um aparelho atrasado que editar uma configuração pode devolver os pesos antigos; `updatedAt` do servidor nunca recua e a execução da semana seguinte refaz a tentativa se os pesos foram revertidos. A rota roda os usuários em sequência dentro de 30 s, sem ordenação fixa. O UPDATE do cron não toma lock contra um sync simultâneo. A execução real (com usuário elegível) ainda não ocorreu: só a sonda sintética foi provada.
 
+### M4d · Polimento de design (diretrizes da Apple) — implementado (2026-12-02)
+
+**Entregue:** o cartão de revisão cresce quando há pouco texto (`cardTextSize`/`cardTextClass`, em `apps/web/src/features/review/card-text-size.ts`: pela linha mais longa do texto visível, até 4 caracteres muito grande, até 12 grande, até 40 médio, e mais que isso o tamanho padrão; texto curto centralizado, estruturado — código, `$`, listas, imagem — nunca ampliado); fontes de escrita (Noto Sans JP, Noto Sans KR, Noto Serif Hebrew) com `unicode-range` que exclui o latim, para o latim ficar sempre no Source Serif 4; toque mínimo de 44px também no `Button sm`; texto do sistema no iPhone (`font: -apple-system-body` na raiz) e fonte da UI `-apple-system` com Inter de reserva; tracking e entrelinha de títulos; texto secundário em 14px; barra inferior com ícones (`ui/icons.tsx`) e material translúcido (`.nav-bar`); ícone de sair na revisão; `prefers-reduced-transparency` e `prefers-contrast: more` na barra.
+
+**Fontes em camadas:** `scripts/gen-fonts-css.mjs` lê os pacotes `@fontsource-variable/noto-sans-{jp,kr}` e gera `src/fonts-scripts.css` e `font-slices.json`. Entram no pré-cache do PWA as fatias com kana (JP, 1 fatia de 79 KB) e todas as com hangul (KR, ~1,9 MB), mais o hebraico (2 pesos, ~16 KB). As demais (kanji e hangul raros, 154 arquivos, ~6,9 MB) saem em `assets/fonts-lazy/`, fora do pré-cache (`globIgnores`), e uma rota `CacheFirst` (`kioku-fonts`) no `sw.ts` as guarda na primeira vez que aparecem. Pré-cache total do app depois do M4d: 4,5 MiB (151 entradas). Para regerar depois de atualizar os pacotes: `node scripts/gen-fonts-css.mjs` dentro de `apps/web`.
+
+**Limitações aceitas:** sem idioma declarado, kanji e hanja usam a primeira fonte da pilha que tiver o glifo (japonesa antes da coreana), então hanja num cartão de coreano pode sair com a variante japonesa. Sem rede e sem a fatia no cache, o glifo cai na fonte do sistema (`font-display: swap`). Grego politônico não está coberto pelo Source Serif 4. A base de texto no iPhone passa a ser ~17px (Dynamic Type), então a UI fica ~6% maior que antes. A barra inferior segue em fluxo: o desfoque tem pouco o que desfocar, o efeito é principalmente a cor translúcida; deixar o conteúdo rolar por baixo dela exigiria acompanhar a altura da barra com Dynamic Type.
+
+**Barra de status (decisão do usuário, ainda aberta):** `apple-mobile-web-app-status-bar-style` continua `black`. Para testar `black-translucent`, trocar o valor em `apps/web/index.html` e conferir o `padding-top: env(safe-area-inset-top)` do `<main>`; nesse modo o texto da barra fica branco e pode sumir no tema claro. Só adotar depois de testar no iPhone.
+
+**Fica para um M4e opcional:** bottom sheets arrastáveis, voltar por gesto de borda, título grande que encolhe, conteúdo rolando por baixo da barra.
+
+**Não verificado:** Dynamic Type, barra de status e fontes sem rede só se confirmam num iPhone real.
+
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 
 **Concluídas no M1a (2026-12-01):** `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2; validar `rolloverHour` (faixa e inteiro); export CSV com guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`); tags com espaço (regra no parser/export); import CSV com decodificação Windows-1252 (Excel brasileiro).
