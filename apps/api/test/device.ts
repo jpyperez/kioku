@@ -3,6 +3,12 @@ import { type Ctx, KiokuDb, type SyncTransport, syncOnce } from '@kioku/data'
 import type { Hono } from 'hono'
 
 let counter = 0
+const opened: KiokuDb[] = []
+
+/** Fecha os bancos IndexedDB dos aparelhos criados (chamar em `afterEach`). */
+export function closeDevices(): void {
+  for (const db of opened.splice(0)) db.close()
+}
 
 export const BASE_TIME = Date.UTC(2026, 0, 5, 12, 0, 0)
 
@@ -20,6 +26,7 @@ export async function createDevice(app: Hono, userId: string, name: string): Pro
   let t = BASE_TIME
   const ctx: Ctx = { db: new KiokuDb(`kioku-${name}-${counter}`), now: () => t }
   await ctx.db.open()
+  opened.push(ctx.db)
 
   const call = (path: string, init?: RequestInit) =>
     Promise.resolve(

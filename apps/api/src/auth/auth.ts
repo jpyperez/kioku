@@ -106,7 +106,12 @@ export function authPortFor(auth: Auth): AuthPort {
     async userFor(req) {
       const session = await auth.api.getSession({ headers: req.headers })
       if (!session) return null
-      return { id: session.user.id, role: session.user.role === 'admin' ? 'admin' : 'user' }
+      return {
+        id: session.user.id,
+        role: session.user.role === 'admin' ? 'admin' : 'user',
+        name: session.user.name,
+        email: session.user.email,
+      }
     },
   }
 }

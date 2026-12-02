@@ -17,6 +17,7 @@ export async function createTestApp(
   asUser(
     id: string,
     role?: 'admin' | 'user',
+    profile?: { name?: string; email?: string },
   ): { fetch(path: string, init?: RequestInit): Promise<Response> }
 }> {
   const pg = drizzle({ client: new PGlite(), schema })
@@ -27,7 +28,14 @@ export async function createTestApp(
     async userFor(req) {
       const id = req.headers.get('x-test-user')
       if (!id) return null
-      return { id, role: req.headers.get('x-test-role') === 'admin' ? 'admin' : 'user' }
+      const name = req.headers.get('x-test-name')
+      const email = req.headers.get('x-test-email')
+      return {
+        id,
+        role: req.headers.get('x-test-role') === 'admin' ? 'admin' : 'user',
+        ...(name !== null ? { name } : {}),
+        ...(email !== null ? { email } : {}),
+      }
     },
   }
   const app = createApp({
@@ -40,12 +48,14 @@ export async function createTestApp(
   return {
     app,
     db,
-    asUser(id, role = 'user') {
+    asUser(id, role = 'user', profile = {}) {
       return {
         fetch(path, init = {}) {
           const headers = new Headers(init.headers)
           headers.set('x-test-user', id)
           headers.set('x-test-role', role)
+          if (profile.name !== undefined) headers.set('x-test-name', profile.name)
+          if (profile.email !== undefined) headers.set('x-test-email', profile.email)
           return Promise.resolve(app.request(path, { ...init, headers }))
         },
       }

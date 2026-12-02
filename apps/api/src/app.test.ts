@@ -38,6 +38,19 @@ describe('api', () => {
     expect(await res.json()).toEqual({ accountId: 'u1', role: 'user' })
   })
 
+  it('GET /api/me inclui nome e e-mail quando a sessão os traz', async () => {
+    const { asUser } = await createTestApp()
+    const res = await asUser('u1', 'admin', { name: 'Ana', email: 'ana@example.test' }).fetch(
+      '/api/me',
+    )
+    expect(await res.json()).toEqual({
+      accountId: 'u1',
+      role: 'admin',
+      name: 'Ana',
+      email: 'ana@example.test',
+    })
+  })
+
   it('/api/auth/* e POST /api/invites/accept respondem sem sessão (antes do grupo protegido)', async () => {
     const seen: string[] = []
     const { app } = await createTestApp({

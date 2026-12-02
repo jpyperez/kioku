@@ -63,6 +63,8 @@ Todas obrigatórias. Se faltar alguma, a função não sobe e o log lista só os
 | `GOOGLE_CLIENT_SECRET` | segredo do cliente OAuth do Google                         |
 | `ADMIN_EMAIL`          | e-mail da conta Google que vira admin no primeiro login    |
 
+Para migrar à mão, `DATABASE_URL_UNPOOLED` (opcional, a connection string direta do Neon, sem `-pooler`) tem prioridade sobre `DATABASE_URL` no `db:migrate`; a API em produção só lê `DATABASE_URL`.
+
 Segredos nunca entram no git nem no chat; só no painel da Vercel.
 
 ### Configuração manual, na ordem

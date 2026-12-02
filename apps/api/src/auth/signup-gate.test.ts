@@ -195,7 +195,12 @@ describe('portão de cadastro (Better Auth + Google)', () => {
     const me = await port.userFor(
       new Request(`${BASE}/api/me`, { headers: { cookie: r.cookies.join('; ') } }),
     )
-    expect(me).toEqual({ id: created[0]?.id, role: 'admin' })
+    expect(me).toEqual({
+      id: created[0]?.id,
+      role: 'admin',
+      name: created[0]?.name,
+      email: created[0]?.email,
+    })
     expect(await port.userFor(new Request(`${BASE}/api/me`))).toBeNull()
   })
 
@@ -333,6 +338,11 @@ describe('portão de cadastro (Better Auth + Google)', () => {
     const me = await app.request(`${BASE}/api/me`, { headers: { cookie: r.cookies.join('; ') } })
     expect(me.status).toBe(200)
     const [created] = await users(db)
-    expect(await me.json()).toEqual({ accountId: created?.id, role: 'user' })
+    expect(await me.json()).toEqual({
+      accountId: created?.id,
+      role: 'user',
+      name: created?.name,
+      email: created?.email,
+    })
   })
 })

@@ -9,11 +9,13 @@ import {
   saveSettings,
   updateNote,
 } from '@kioku/data'
-import { describe, expect, it } from 'vitest'
-import { createDevice, type Device } from './device'
+import { afterEach, describe, expect, it } from 'vitest'
+import { closeDevices, createDevice, type Device } from './device'
 import { createTestApp } from './harness'
 
 const HOUR = 3_600_000
+
+afterEach(closeDevices)
 
 async function setup() {
   const { app } = await createTestApp()

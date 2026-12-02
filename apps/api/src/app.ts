@@ -9,6 +9,8 @@ import { syncRequestSchema } from './sync/schemas'
 export interface AuthUser {
   id: string
   role: 'admin' | 'user'
+  name?: string
+  email?: string
 }
 
 export interface AuthPort {
@@ -55,7 +57,12 @@ export function createApp(deps: AppDeps): Hono {
   })
   protectedApi.get('/me', (c) => {
     const user = c.get('user')
-    return c.json({ accountId: user.id, role: user.role })
+    return c.json({
+      accountId: user.id,
+      role: user.role,
+      ...(user.name !== undefined ? { name: user.name } : {}),
+      ...(user.email !== undefined ? { email: user.email } : {}),
+    })
   })
   protectedApi.post('/sync', async (c) => {
     let body: unknown

@@ -237,6 +237,35 @@ describe('POST /api/sync', () => {
     expect(res.changes.notes).toEqual([tomb])
   })
 
+  it('tombstone vence em qualquer ordem de chegada (tombstone antes da edição mais nova)', async () => {
+    const { asUser } = await createTestApp()
+    const u1 = asUser('u1')
+    const tomb = deck('d1', { updatedAt: 1_000, deletedAt: 1_000 })
+    await sync(u1, 0, { decks: [deck('d1', { name: 'editado', updatedAt: 9_000 })] })
+    await sync(u1, 0, { decks: [tomb] })
+    const res = await sync(u1, 0)
+    expect(res.changes.decks).toEqual([tomb])
+  })
+
+  it('empate de updatedAt em baralho e nota: fica o de maior serialização canônica, em qualquer ordem', async () => {
+    const dA = deck('d1', { name: 'a', updatedAt: 5_000 })
+    const dB = deck('d1', { name: 'b', updatedAt: 5_000 })
+    const nA = note('n1', { front: 'a', updatedAt: 5_000 })
+    const nB = note('n1', { front: 'b', updatedAt: 5_000 })
+    const dWin = canonicalStringify(dA) > canonicalStringify(dB) ? dA : dB
+    const nWin = canonicalStringify(nA) > canonicalStringify(nB) ? nA : nB
+
+    for (const flip of [false, true]) {
+      const { asUser } = await createTestApp()
+      const u1 = asUser('u1')
+      await sync(u1, 0, { decks: [flip ? dB : dA], notes: [flip ? nB : nA] })
+      await sync(u1, 0, { decks: [flip ? dA : dB], notes: [flip ? nA : nB] })
+      const res = await sync(u1, 0)
+      expect(res.changes.decks).toEqual([dWin])
+      expect(res.changes.notes).toEqual([nWin])
+    }
+  })
+
   it('ReviewLog com mesmo id e conteúdo diferente: fica o de maior serialização canônica', async () => {
     const a = log('r1', { rating: 1 })
     const b = log('r1', { rating: 4 })
@@ -367,6 +396,7 @@ describe('POST /api/sync', () => {
   })
 
   describe('corpo inválido responde 400', () => {
+    const mk = (c: Partial<SyncChanges>) => ({ cursor: 0, changes: { ...empty(), ...c } })
     const tooMany = Array.from({ length: 1_001 }, (_, i) => mark(`m${i}`))
     const cases: [string, unknown][] = [
       ['JSON malformado', '{nao é json'],
@@ -403,6 +433,29 @@ describe('POST /api/sync', () => {
         'tipo de nota inválido',
         { cursor: 0, changes: { ...empty(), notes: [note('n', { type: 'outro' as 'basico' })] } },
       ],
+      ['durationMs acima de int4', mk({ reviewLogs: [log('r', { durationMs: 2_147_483_648 })] })],
+      ['dayRolloverHour 24', mk({ settings: settings({ dayRolloverHour: 24 }) })],
+      ['dayRolloverHour negativo', mk({ settings: settings({ dayRolloverHour: -1 }) })],
+      [
+        'dailyGoal.target acima de int4',
+        mk({ settings: settings({ dailyGoal: { target: 2_147_483_648, orClearDue: true } }) }),
+      ],
+      ['newPerDay acima de int4', mk({ settings: settings({ newPerDay: 2_147_483_648 }) })],
+      ['NUL no nome do baralho', mk({ decks: [deck('d', { name: 'a\u0000b' })] })],
+      ['NUL no id', mk({ decks: [deck('d\u0000')] })],
+      ['NUL no front', mk({ notes: [note('n', { front: 'a\u0000' })] })],
+      ['NUL em tag', mk({ notes: [note('n', { tags: ['ok', 'x\u0000'] })] })],
+      ['NUL no timezone', mk({ settings: settings({ timezone: 'A\u0000B' }) })],
+      ['NUL no reminderAt', mk({ settings: settings({ reminderAt: '08:\u0000' }) })],
+      ['surrogate solto no front', mk({ notes: [note('n', { front: 'a\ud800b' })] })],
+      ['surrogate solto no nome', mk({ decks: [deck('d', { name: '\udc00' })] })],
+      ['id com 101 caracteres', mk({ decks: [deck('x'.repeat(101))] })],
+      ['nome com 501 caracteres', mk({ decks: [deck('d', { name: 'x'.repeat(501) })] })],
+      ['tag com 201 caracteres', mk({ notes: [note('n', { tags: ['x'.repeat(201)] })] })],
+      ['deckId com 101 caracteres', mk({ notes: [note('n', { deckId: 'x'.repeat(101) })] })],
+      ['cardId com 101 caracteres', mk({ reviewLogs: [log('r', { cardId: 'x'.repeat(101) })] })],
+      ['timezone com 101 caracteres', mk({ settings: settings({ timezone: 'x'.repeat(101) }) })],
+      ['studyDay com 101 caracteres', mk({ dayMarks: [mark('m', { studyDay: 'x'.repeat(101) })] })],
     ]
     for (const [name, body] of cases) {
       it(name, async () => {
@@ -417,6 +470,34 @@ describe('POST /api/sync', () => {
         expect(await seqs(db, 'u1')).toEqual([])
       })
     }
+
+    it('limites numéricos e de tamanho exatos são aceitos', async () => {
+      const { asUser } = await createTestApp()
+      const res = await post(
+        asUser('u1'),
+        mk({
+          decks: [deck('x'.repeat(100), { name: 'n'.repeat(500) })],
+          notes: [note('n', { tags: ['t'.repeat(200)], deckId: 'd'.repeat(100) })],
+          reviewLogs: [log('r', { durationMs: 2_147_483_647, cardId: 'c'.repeat(100) })],
+          settings: settings({
+            dayRolloverHour: 23,
+            newPerDay: 2_147_483_647,
+            dailyGoal: { target: 2_147_483_647, orClearDue: false },
+            timezone: 'z'.repeat(100),
+          }),
+        }),
+      )
+      expect(res.status).toBe(200)
+    })
+
+    it('texto com acentos, emoji e quebras de linha continua valendo', async () => {
+      const { asUser } = await createTestApp()
+      const res = await post(
+        asUser('u1'),
+        mk({ notes: [note('n', { front: 'ação 🎌\n\t"citação"', tags: ['café'] })] }),
+      )
+      expect(res.status).toBe(200)
+    })
 
     it('limites exatos são aceitos (1000 registros, 100 000 caracteres, 50 tags)', async () => {
       const { asUser } = await createTestApp()
