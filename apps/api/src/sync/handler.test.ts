@@ -33,6 +33,7 @@ const empty = (): SyncChanges => ({
 const deck = (id: string, over: Partial<Wire<Deck>> = {}): Wire<Deck> => ({
   id,
   name: `Baralho ${id}`,
+  position: null,
   updatedAt: 1_000,
   deletedAt: null,
   ...over,
@@ -180,6 +181,31 @@ describe('POST /api/sync', () => {
     await sync(u1, 0, pushed)
     const res = await sync(u1, 0)
     expect(res.changes).toEqual(pushed)
+  })
+
+  it('posição do baralho vai e volta; cliente antigo (sem position) vale como nula', async () => {
+    const { asUser } = await createTestApp()
+    const u1 = asUser('u1')
+    await sync(u1, 0, { decks: [deck('d1', { position: 2 }), deck('d2', { position: 0 })] })
+    // cliente antigo: o JSON não traz a chave `position`
+    const { position: _omitida, ...antigo } = deck('d3')
+    const res = await post(u1, { cursor: 0, changes: { ...empty(), decks: [antigo] } })
+    expect(res.status).toBe(200)
+    const pulled = await sync(u1, 0)
+    const byId = Object.fromEntries(pulled.changes.decks.map((d) => [d.id, d.position]))
+    expect(byId).toEqual({ d1: 2, d2: 0, d3: null })
+  })
+
+  it('posição inválida é recusada com 400', async () => {
+    const { asUser } = await createTestApp()
+    const u1 = asUser('u1')
+    for (const position of [-1, 1.5, 2_147_483_648]) {
+      const res = await post(u1, {
+        cursor: 0,
+        changes: { ...empty(), decks: [deck('d1', { position })] },
+      })
+      expect(res.status).toBe(400)
+    }
   })
 
   it('reenviar o mesmo lote não consome seq novo', async () => {

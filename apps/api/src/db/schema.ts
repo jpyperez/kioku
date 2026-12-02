@@ -25,6 +25,8 @@ export const decks = pgTable(
     id: text('id').notNull(),
     seq: ms('seq').notNull(),
     name: text('name').notNull(),
+    // Ordem escolhida pelo usuário; nula nos baralhos anteriores à ordenação.
+    position: integer('position'),
     updatedAt: ms('updated_at').notNull(),
     deletedAt: ms('deleted_at'),
   },

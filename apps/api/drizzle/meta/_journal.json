@@ -15,6 +15,13 @@
       "when": 1796163717298,
       "tag": "0001_mighty_eternals",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796211949198,
+      "tag": "0002_deck_position",
+      "breakpoints": true
     }
   ]
 }

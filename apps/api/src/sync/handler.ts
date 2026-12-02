@@ -25,6 +25,7 @@ const nextSeq = sql`nextval('sync_seq')`
 const toDeck = (r: typeof decks.$inferSelect): Wire<Deck> => ({
   id: r.id,
   name: r.name,
+  position: r.position,
   updatedAt: r.updatedAt,
   deletedAt: r.deletedAt,
 })

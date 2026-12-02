@@ -10,7 +10,7 @@ export interface Deck {
    * Posição escolhida pelo usuário (0 = primeiro). Ausente ou `null`: nunca ordenado (baralhos
    * anteriores à ordenação), vai depois dos ordenados.
    */
-  position?: number | null
+  position?: number | null | undefined
   updatedAt: number
   deletedAt: number | null
 }

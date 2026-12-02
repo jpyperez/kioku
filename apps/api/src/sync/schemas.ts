@@ -22,6 +22,8 @@ const studyDay = safeString(LIMITS.studyDay)
 const deck = z.strictObject({
   id,
   name: safeString(LIMITS.deckName),
+  // Ausente em clientes antigos (PWA ainda sem atualizar): vale como "nunca ordenado".
+  position: int4.nullable().optional(),
   updatedAt: ms,
   deletedAt: ms.nullable(),
 })

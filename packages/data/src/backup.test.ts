@@ -143,6 +143,23 @@ describe('importBackup', () => {
     expect(withoutExportedAt(await exportBackup(fresh))).toEqual(withoutExportedAt(original))
   })
 
+  it('backup antigo, sem position nos baralhos, importa como baralho não ordenado', async () => {
+    const ctx = createTestCtx()
+    const velho = { id: 'd', userId: 'u', name: 'Antigo', updatedAt: 1, deletedAt: null }
+    await importBackup(ctx, baseBackup({ decks: [velho] }))
+    expect((await ctx.db.decks.get('d'))?.position).toBeNull()
+  })
+
+  it('position inválida no backup é recusada', async () => {
+    const ctx = createTestCtx()
+    for (const position of [-1, 1.5, 'x']) {
+      const deck = { id: 'd', userId: 'u', name: 'A', position, updatedAt: 1, deletedAt: null }
+      await expect(
+        importBackup(ctx, baseBackup({ decks: [deck as never] })),
+      ).rejects.toBeInstanceOf(DataError)
+    }
+  })
+
   const invalids: [string, unknown][] = [
     ['null', null],
     ['objeto vazio', {}],
