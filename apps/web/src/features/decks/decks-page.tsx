@@ -41,10 +41,19 @@ type Dialog =
   | { kind: 'delete'; row: Row }
   | null
 
-export function DecksPage() {
+interface DecksPageProps {
+  /** Abre o diálogo "Novo baralho" já na entrada (vindo da tela Hoje). */
+  initialCreate?: boolean
+  onCreateClosed?: () => void
+}
+
+export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPageProps = {}) {
   const rows = useLiveData(loadRows)
-  const [dialog, setDialog] = useState<Dialog>(null)
-  const close = () => setDialog(null)
+  const [dialog, setDialog] = useState<Dialog>(initialCreate ? { kind: 'create' } : null)
+  const close = () => {
+    if (dialog?.kind === 'create') onCreateClosed?.()
+    setDialog(null)
+  }
 
   async function exportDeck(row: Row) {
     downloadText(`${row.name}.csv`, await exportCsv(ctx, { deckId: row.deckId }), 'text/csv')

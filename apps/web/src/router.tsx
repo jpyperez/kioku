@@ -24,7 +24,9 @@ const todayRoute = createRoute({
 const decksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/baralhos',
-  component: DecksPage,
+  validateSearch: (s: Record<string, unknown>): { novo?: true } =>
+    s.novo === true || s.novo === 'true' ? { novo: true } : {},
+  component: DecksRoute,
 })
 const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -65,6 +67,17 @@ const inviteRoute = createRoute({
 function InviteRoute() {
   const { token } = inviteRoute.useParams()
   return <InvitePage key={token} token={token} />
+}
+
+function DecksRoute() {
+  const { novo } = decksRoute.useSearch()
+  const navigate = decksRoute.useNavigate()
+  return (
+    <DecksPage
+      initialCreate={novo === true}
+      onCreateClosed={() => void navigate({ search: {}, replace: true })}
+    />
+  )
 }
 
 function DeckNotesRoute() {

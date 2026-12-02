@@ -6,7 +6,10 @@ import { t } from './strings/pt-BR'
 import { signedInSession } from './test-render'
 import { ThemeProvider } from './theme/theme-provider'
 
-async function renderAt(path: string) {
+async function renderAt(
+  path: string,
+  ready: () => Promise<unknown> = () => screen.findByRole('heading', { level: 1 }),
+) {
   const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }))
   render(
     <ThemeProvider>
@@ -15,13 +18,19 @@ async function renderAt(path: string) {
       </SessionContext.Provider>
     </ThemeProvider>,
   )
-  await screen.findByRole('heading', { level: 1 })
+  await ready()
 }
 
 describe('rotas', () => {
   it('/baralhos', async () => {
     await renderAt('/baralhos')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t.nav.decks)
+  })
+  it('/baralhos?novo=true abre o diálogo Novo baralho', async () => {
+    await renderAt('/baralhos?novo=true', () =>
+      screen.findByRole('dialog', { name: t.decks.newDeck }),
+    )
+    expect(screen.getByRole('dialog', { name: t.decks.newDeck })).toBeInTheDocument()
   })
   it('/ajustes', async () => {
     await renderAt('/ajustes')

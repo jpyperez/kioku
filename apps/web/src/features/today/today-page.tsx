@@ -37,7 +37,7 @@ export function TodayPage() {
       {decks.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-card border border-line bg-surface-raised p-5">
           <p>{t.today.empty}</p>
-          <Link to="/baralhos" className={buttonClass('primary')}>
+          <Link to="/baralhos" search={{ novo: true }} className={buttonClass('primary')}>
             {t.decks.create}
           </Link>
         </div>

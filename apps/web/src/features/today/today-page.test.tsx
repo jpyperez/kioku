@@ -16,7 +16,10 @@ describe('TodayPage', () => {
   it('sem baralhos: estado vazio com Criar baralho', async () => {
     renderApp('/')
     expect(await screen.findByText(t.today.empty)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: t.decks.create })).toHaveAttribute('href', '/baralhos')
+    expect(screen.getByRole('link', { name: t.decks.create })).toHaveAttribute(
+      'href',
+      '/baralhos?novo=true',
+    )
   })
 
   it('um cartão por baralho com contagens e link; baralho sem nada tem Estudar desabilitado', async () => {
