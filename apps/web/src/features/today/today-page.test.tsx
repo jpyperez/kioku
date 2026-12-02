@@ -222,6 +222,21 @@ describe('TodayPage', () => {
       expect(el).toHaveTextContent('1')
     })
 
+    it('o floco informa em quantos dias de meta vem a próxima proteção (dica e clique)', async () => {
+      const user = userEvent.setup()
+      const ctx = await setup([-3, -2, -1])
+      renderApp('/', ctx)
+      const el = await screen.findByLabelText(t.streak.freezesLabel(0))
+      expect(el).toHaveAttribute('title', t.streak.nextFreeze(4))
+      await user.click(el)
+      expect(await screen.findByText(t.streak.nextFreeze(4))).toBeInTheDocument()
+    })
+
+    it('próxima proteção no singular quando falta 1 dia', async () => {
+      expect(t.streak.nextFreeze(1)).toBe('Falta 1 dia de meta cumprida para a próxima proteção')
+      expect(t.streak.nextFreeze(4)).toBe('Faltam 4 dias de meta cumprida para a próxima proteção')
+    })
+
     it('sem proteções: mostra 0 em cinza', async () => {
       const ctx = await setup([-2, -1])
       renderApp('/', ctx)

@@ -12,6 +12,7 @@ import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
 import { formatDuration, formatStudyDay } from '../../ui/format'
 import { SortableList } from '../../ui/sortable-list'
+import { useToast } from '../../ui/toast'
 import { type DeckRef, DeleteDeckDialog, RenameDeckDialog } from '../decks/deck-dialogs'
 import { Flame } from '../streak/flame'
 import { Snowflake } from '../streak/snowflake'
@@ -25,6 +26,7 @@ const LIVE_CLOCK = { refreshMs: 30_000 }
 const cardClass = 'rounded-card border border-line bg-surface-raised'
 
 export function TodayPage() {
+  const toast = useToast()
   const data = useLiveData(async (c) => {
     const [summary, decks, streak] = await Promise.all([
       getTodaySummary(c),
@@ -129,17 +131,19 @@ export function TodayPage() {
               </span>
             ) : null}
           </div>
-          <div
-            role="img"
+          <button
+            type="button"
             aria-label={t.streak.freezesLabel(streak.freezes)}
+            title={t.streak.nextFreeze(streak.nextFreezeIn)}
+            onClick={() => toast(t.streak.nextFreeze(streak.nextFreezeIn))}
             data-empty={streak.freezes === 0}
-            className={`flex items-center gap-1 ${streak.freezes === 0 ? 'text-ink-muted' : 'text-accent'}`}
+            className={`flex min-h-11 items-center gap-1 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-focus ${streak.freezes === 0 ? 'text-ink-muted' : 'text-accent'}`}
           >
             <Snowflake className="size-6" />
             <span className="font-content text-lg font-semibold tabular-nums">
               {streak.freezes}
             </span>
-          </div>
+          </button>
           {decks.length > 0 ? (
             <Button
               size="sm"

@@ -91,6 +91,25 @@ describe('getStreakSummary', () => {
     expect((await getStreakSummary(spent.ctx)).freezes).toBe(0)
   })
 
+  it('nextFreezeIn: dias de meta cumprida que faltam para a próxima proteção', async () => {
+    const empty = await setup()
+    expect((await getStreakSummary(empty.ctx)).nextFreezeIn).toBe(7)
+
+    const three = await setup()
+    await three.meet(three.range(-3, -1))
+    expect((await getStreakSummary(three.ctx)).nextFreezeIn).toBe(4)
+
+    // Após ganhar a 1ª (7 dias) a próxima exige 21; dois dias a mais já contam.
+    const second = await setup()
+    await second.meet(second.range(-9, -1))
+    expect((await getStreakSummary(second.ctx)).nextFreezeIn).toBe(19)
+
+    // Dia protegido não avança o progresso: 7 dias, falha (protegida), nada novo hoje.
+    const frozen = await setup()
+    await frozen.meet(frozen.range(-8, -2))
+    expect((await getStreakSummary(frozen.ctx)).nextFreezeIn).toBe(21)
+  })
+
   it('ontem perdido sem proteção: notice {kind:"broken"}, current 0', async () => {
     const { ctx, meet } = await setup()
     await meet([-4, -3])

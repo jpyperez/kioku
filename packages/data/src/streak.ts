@@ -21,6 +21,8 @@ export interface StreakSummary {
   goalMetToday: boolean
   /** Proteções em estoque (já ganhas e ainda não usadas). */
   freezes: number
+  /** Dias de meta cumprida que faltam para ganhar a próxima proteção (hoje conta se cumprido). */
+  nextFreezeIn: number
   notice: StreakNotice | null
   /** 7 dias terminando hoje (o último é hoje). */
   week: { studyDay: StudyDay; status: WeekDayStatus }[]
@@ -64,6 +66,7 @@ export async function getStreakSummary(ctx: Ctx): Promise<StreakSummary> {
     before,
     goalMetToday,
     freezes: state.freezes,
+    nextFreezeIn: state.nextFreezeAt - state.progressToNext,
     notice,
     week,
   }
