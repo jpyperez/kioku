@@ -179,6 +179,7 @@ describe('TodayPage', () => {
 
     async function setup(offsets: number[]) {
       const ctx = makeTestCtx()
+      ctx.set(Date.UTC(2026, 0, 5, 12))
       await saveSettings(ctx, { timezone: 'UTC', dayRolloverHour: 4 })
       for (const o of offsets) {
         const studyDay = addDays(TODAY, o)
