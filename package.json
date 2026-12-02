@@ -7,7 +7,8 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "biome ci .",
     "format": "biome check --write .",
-    "test:e2e": "pnpm --filter @kioku/web test:e2e"
+    "test:e2e": "pnpm --filter @kioku/web test:e2e",
+    "vercel-build": "pnpm --filter @kioku/api build"
   },
   "devDependencies": {
     "@biomejs/biome": "~2.6.9"
