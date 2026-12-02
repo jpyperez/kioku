@@ -112,6 +112,20 @@ describe('startSyncRunner', () => {
     expect(calls.me).toBe(1)
   })
 
+  it('online e visibilitychange depois de stop() não sincronizam', async () => {
+    const ctx = makeTestCtx()
+    const { transport, calls } = okTransport()
+    const runner = start(ctx, transport)
+    const w = watch(runner)
+    await until(() => calls.me === 1 && w.last().state === 'idle')
+    runner.stop()
+    window.dispatchEvent(new Event('online'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    runner.trigger()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(calls.me).toBe(1)
+  })
+
   it('sincroniza a cada intervalo (relógio falso) e para após stop()', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const ctx = makeTestCtx()

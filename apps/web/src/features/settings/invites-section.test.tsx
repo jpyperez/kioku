@@ -155,4 +155,12 @@ describe('InvitesSection', () => {
     mount()
     expect(await screen.findByRole('alert')).toHaveTextContent(t.settings.invites.offline)
   })
+
+  it('200 que não é JSON mostra erro genérico, não "sem conexão"', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<html>portal</html>', { status: 200 }))
+    mount()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(t.settings.invites.loadError)
+    expect(alert).not.toHaveTextContent(t.settings.invites.offline)
+  })
 })

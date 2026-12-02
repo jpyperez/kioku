@@ -36,10 +36,12 @@ export function useSyncTrigger(): () => void {
  * uma conta que o servidor ainda não reconheceu.
  */
 export function SyncProvider({ children }: { children: ReactNode }) {
-  const { status: sessionStatus, verified } = useSession()
+  const { status: sessionStatus, verified, retry } = useSession()
   const [status, setStatus] = useState<SyncStatus>(IDLE)
   const runnerRef = useRef<SyncRunner | null>(null)
   const active = sessionStatus === 'signed-in' && verified
+  const retryRef = useRef(retry)
+  retryRef.current = retry
 
   useEffect(() => {
     if (!active) {
@@ -55,6 +57,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (runnerRef.current === runner) runnerRef.current = null
     }
   }, [active])
+
+  // O runner trava em `unauthorized`/`mismatch`; pedir à sessão que reavalie (uma vez por
+  // transição) faz o login ou o AccountSwitchDialog aparecer pela própria sondagem dela.
+  const halted = status.state === 'unauthorized' || status.state === 'mismatch'
+  useEffect(() => {
+    if (halted) retryRef.current()
+  }, [halted])
 
   const value = useMemo<SyncContextValue>(
     () => ({ status, trigger: () => runnerRef.current?.trigger() }),

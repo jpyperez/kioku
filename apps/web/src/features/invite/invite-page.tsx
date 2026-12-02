@@ -30,8 +30,13 @@ export function InvitePage({ token }: { token: string }) {
         return
       }
       if (cancelled) return
-      if (!res.ok) {
+      // Só 400 é "convite inválido"; 429, 5xx e afins são falhas passageiras: pedir nova tentativa.
+      if (res.status === 400) {
         setPhase('invalid')
+        return
+      }
+      if (!res.ok) {
+        setPhase('network')
         return
       }
       setPhase('signing-in')

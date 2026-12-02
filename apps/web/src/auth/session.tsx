@@ -82,56 +82,70 @@ function writeStored(s: StoredSession | null): void {
 }
 
 type Probe =
-  | { kind: 'ok'; accountId: string; role: Role }
+  | { kind: 'ok'; accountId: string; role: Role; name?: string; email?: string }
   | { kind: 'unauthorized' }
   | { kind: 'unreachable' }
 
+/**
+ * `fetch` com tempo limite. `AbortSignal.timeout` não existe em Safari < 16 / Chrome < 103, por
+ * isso o `AbortController` + `setTimeout`; o relógio cobre também a leitura do corpo (`read`) e é
+ * sempre desligado ao final.
+ */
+async function fetchWithTimeout<T>(
+  url: string,
+  read: (res: Response) => Promise<T>,
+  timeoutMs: number,
+): Promise<T> {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), timeoutMs)
+  try {
+    return await read(await fetch(url, { credentials: 'include', signal: ctl.signal }))
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** `GET /api/me` já traz nome e e-mail (quando o servidor os conhece); sem eles vale o gravado. */
 async function probe(): Promise<Probe> {
   try {
-    const res = await fetch('/api/me', {
-      credentials: 'include',
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    })
-    if (res.status === 401) return { kind: 'unauthorized' }
-    if (!res.ok) return { kind: 'unreachable' }
-    const body = (await res.json()) as { accountId?: unknown; role?: unknown }
-    if (typeof body.accountId !== 'string' || (body.role !== 'admin' && body.role !== 'user')) {
-      return { kind: 'unreachable' }
-    }
-    return { kind: 'ok', accountId: body.accountId, role: body.role }
+    return await fetchWithTimeout(
+      '/api/me',
+      async (res): Promise<Probe> => {
+        if (res.status === 401) return { kind: 'unauthorized' }
+        if (!res.ok) return { kind: 'unreachable' }
+        const body = (await res.json()) as {
+          accountId?: unknown
+          role?: unknown
+          name?: unknown
+          email?: unknown
+        }
+        if (typeof body.accountId !== 'string' || (body.role !== 'admin' && body.role !== 'user')) {
+          return { kind: 'unreachable' }
+        }
+        return {
+          kind: 'ok',
+          accountId: body.accountId,
+          role: body.role,
+          ...(typeof body.name === 'string' ? { name: body.name } : {}),
+          ...(typeof body.email === 'string' ? { email: body.email } : {}),
+        }
+      },
+      PROBE_TIMEOUT_MS,
+    )
   } catch {
     return { kind: 'unreachable' }
   }
 }
 
-async function fetchProfile(): Promise<{ name: string; email: string } | null> {
-  try {
-    const res = await fetch('/api/auth/get-session', {
-      credentials: 'include',
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    })
-    if (!res.ok) return null
-    const body = (await res.json()) as { user?: { name?: unknown; email?: unknown } } | null
-    const u = body?.user
-    if (u && typeof u.name === 'string' && typeof u.email === 'string') {
-      return { name: u.name, email: u.email }
-    }
-  } catch {
-    // o perfil é só rótulo; o que vale é /api/me
-  }
-  return null
-}
-
 async function confirmOnline(
-  result: { accountId: string; role: Role },
+  result: Extract<Probe, { kind: 'ok' }>,
   saved: StoredSession | null,
 ): Promise<{ kind: 'enter' | 'switch'; next: StoredSession }> {
-  const profile = await fetchProfile()
   const known = saved && saved.accountId === result.accountId ? saved : null
   const next: StoredSession = {
     accountId: result.accountId,
-    name: profile?.name ?? known?.name ?? '',
-    email: profile?.email ?? known?.email ?? '',
+    name: result.name ?? known?.name ?? '',
+    email: result.email ?? known?.email ?? '',
     role: result.role,
   }
   const bound = (await getSyncState(ctx)).accountId

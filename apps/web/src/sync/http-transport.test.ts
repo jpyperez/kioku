@@ -69,6 +69,39 @@ describe('createHttpTransport', () => {
     expect(await codeOf(createHttpTransport(f as never).me())).toBe('server')
   })
 
+  describe('sync: resposta 200 com forma inválida vira server', () => {
+    const ok = { accountId: 'a', changes: req.changes, nextCursor: 9, hasMore: false }
+    const cases: [string, () => Response][] = [
+      ['HTML de portal cativo', () => new Response('<html>login</html>', { status: 200 })],
+      ['null', () => json(null)],
+      ['array', () => json([])],
+      ['sem accountId', () => json({ ...ok, accountId: undefined })],
+      ['accountId numérico', () => json({ ...ok, accountId: 5 })],
+      ['sem nextCursor', () => json({ ...ok, nextCursor: undefined })],
+      ['nextCursor string', () => json({ ...ok, nextCursor: '9' })],
+      ['sem hasMore', () => json({ ...ok, hasMore: undefined })],
+      ['hasMore string', () => json({ ...ok, hasMore: 'false' })],
+      ['sem changes', () => json({ ...ok, changes: undefined })],
+      ['changes null', () => json({ ...ok, changes: null })],
+      [
+        'changes sem uma chave',
+        () => json({ ...ok, changes: { ...req.changes, notes: undefined } }),
+      ],
+      ['decks não é array', () => json({ ...ok, changes: { ...req.changes, decks: {} } })],
+      [
+        'settings indefinido',
+        () => json({ ...ok, changes: { ...req.changes, settings: undefined } }),
+      ],
+      ['settings array', () => json({ ...ok, changes: { ...req.changes, settings: [] } })],
+    ]
+    for (const [name, make] of cases) {
+      it(name, async () => {
+        const t = createHttpTransport((async () => make()) as never)
+        expect(await codeOf(t.sync(req))).toBe('server')
+      })
+    }
+  })
+
   it('falha do fetch vira network', async () => {
     const f = async () => {
       throw new TypeError('Failed to fetch')

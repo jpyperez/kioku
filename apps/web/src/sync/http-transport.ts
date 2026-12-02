@@ -1,3 +1,4 @@
+import type { SyncResponse } from '@kioku/core'
 import { SyncError, type SyncTransport } from '@kioku/data'
 
 const ME_TIMEOUT_MS = 4000
@@ -38,6 +39,23 @@ async function request<T>(
   }
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Confere só a forma que o motor consome; um 200 de portal cativo ou proxy não passa. */
+function isSyncResponse(v: unknown): v is SyncResponse {
+  if (!isRecord(v)) return false
+  if (typeof v.accountId !== 'string') return false
+  if (typeof v.nextCursor !== 'number' || !Number.isFinite(v.nextCursor)) return false
+  if (typeof v.hasMore !== 'boolean') return false
+  const c = v.changes
+  if (!isRecord(c)) return false
+  for (const key of ['decks', 'notes', 'reviewLogs', 'dayMarks']) {
+    if (!Array.isArray(c[key])) return false
+  }
+  return c.settings === null || isRecord(c.settings)
+}
+
 export function createHttpTransport(
   fetchImpl: typeof fetch = (...a) => fetch(...a),
 ): SyncTransport {
@@ -52,8 +70,8 @@ export function createHttpTransport(
       if (typeof body.accountId !== 'string') throw new SyncError('server')
       return { accountId: body.accountId }
     },
-    sync(req) {
-      return request(
+    async sync(req) {
+      const body = await request<unknown>(
         fetchImpl,
         '/api/sync',
         {
@@ -63,6 +81,8 @@ export function createHttpTransport(
         },
         SYNC_TIMEOUT_MS,
       )
+      if (!isSyncResponse(body)) throw new SyncError('server')
+      return body
     },
   }
 }

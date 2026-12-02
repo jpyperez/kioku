@@ -25,7 +25,12 @@ class HttpError extends Error {
 async function call(path: string, method: 'GET' | 'POST' | 'DELETE'): Promise<unknown> {
   const res = await fetch(path, { method, credentials: 'same-origin' })
   if (!res.ok) throw new HttpError(res.status)
-  return res.json()
+  try {
+    return await res.json()
+  } catch {
+    // 200 com corpo ilegível (proxy, portal cativo): é falha do servidor, não falta de conexão.
+    throw new HttpError(res.status)
+  }
 }
 
 function problemOf(e: unknown, fallback: 'load' | 'action'): Problem {

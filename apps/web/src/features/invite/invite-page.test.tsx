@@ -67,6 +67,23 @@ describe('InvitePage', () => {
     await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1))
   })
 
+  it.each([500, 502, 429])(
+    'status %i não é convite inválido: pede nova tentativa',
+    async (status) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{}', { status }))
+        .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }))
+      vi.stubGlobal('fetch', fetchMock)
+      const signIn = mount()
+      expect(await screen.findByRole('alert')).toHaveTextContent(t.invite.networkError)
+      expect(screen.queryByText(t.invite.invalid)).not.toBeInTheDocument()
+      expect(signIn).not.toHaveBeenCalled()
+      await userEvent.setup().click(screen.getByRole('button', { name: t.invite.retry }))
+      await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1))
+    },
+  )
+
   it('falha ao iniciar o login mostra erro', async () => {
     vi.stubGlobal(
       'fetch',

@@ -16,7 +16,9 @@ vi.mock('./auth-client', () => ({
 
 const stored = { accountId: 'acc-A', name: 'Ana', email: 'ana@x.com', role: 'user' as const }
 
-function stubNetwork(me: 'down' | 401 | { accountId: string; role: 'admin' | 'user' }) {
+type MeBody = { accountId: string; role: 'admin' | 'user'; name?: string; email?: string }
+
+function stubNetwork(me: 'down' | 401 | MeBody) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (me === 'down') throw new TypeError('Failed to fetch')
@@ -24,11 +26,6 @@ function stubNetwork(me: 'down' | 401 | { accountId: string; role: 'admin' | 'us
       return me === 401
         ? new Response('{}', { status: 401 })
         : new Response(JSON.stringify(me), { status: 200 })
-    }
-    if (url.endsWith('/api/auth/get-session')) {
-      return new Response(JSON.stringify({ user: { name: 'Ana', email: 'ana@x.com' } }), {
-        status: 200,
-      })
     }
     return new Response('{}', { status: 404 })
   })
@@ -59,7 +56,10 @@ beforeEach(() => {
   localStorage.clear()
   vi.mocked(authClient.signOut).mockClear()
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('sessão', () => {
   it('sem sessão gravada e /api/me 401: mostra o botão de entrar', async () => {
@@ -76,11 +76,41 @@ describe('sessão', () => {
     expect(authClient.signIn.social).toHaveBeenCalledWith({ provider: 'google', callbackURL: '/' })
   })
 
-  it('sessão confirmada online é gravada para abrir offline', async () => {
-    stubNetwork({ accountId: 'acc-A', role: 'user' })
+  it('sessão confirmada online é gravada para abrir offline, com nome e e-mail do /api/me', async () => {
+    const fetchMock = stubNetwork({
+      accountId: 'acc-A',
+      role: 'user',
+      name: 'Ana',
+      email: 'ana@x.com',
+    })
     mount()
     await screen.findByRole('navigation')
     expect(JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')).toEqual(stored)
+    const urls = fetchMock.mock.calls.map(([u]) => String(u))
+    expect(urls.some((u) => u.includes('get-session'))).toBe(false)
+  })
+
+  it('/api/me sem nome e e-mail: mantém os da sessão gravada da mesma conta', async () => {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+    stubNetwork({ accountId: 'acc-A', role: 'admin' })
+    mount()
+    await waitFor(() => expect(screen.getByTestId('verified')).toHaveTextContent('true'))
+    expect(JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')).toEqual({
+      ...stored,
+      role: 'admin',
+    })
+  })
+
+  it('o tempo limite da sondagem não usa AbortSignal.timeout (falta em Safari antigo)', async () => {
+    const timeout = vi.fn()
+    vi.stubGlobal(
+      'AbortSignal',
+      Object.assign(() => {}, { timeout }),
+    )
+    stubNetwork({ accountId: 'acc-A', role: 'user' })
+    mount()
+    await screen.findByRole('navigation')
+    expect(timeout).not.toHaveBeenCalled()
   })
 
   it('com sessão gravada e rede caída: entra no app sem login e sem apagar dados', async () => {
@@ -166,7 +196,7 @@ describe('sessão', () => {
         vi.fn(async (input: RequestInfo | URL) => {
           const url = String(input)
           if (url.endsWith('/api/me')) return pending
-          return new Response(JSON.stringify({ user: { name: 'Ana', email: 'ana@x.com' } }))
+          return new Response('{}', { status: 404 })
         }),
       )
       return resolve
@@ -228,7 +258,6 @@ describe('sessão', () => {
       mount()
       await screen.findByRole('navigation')
       expect(fetchMock).not.toHaveBeenCalled()
-      vi.restoreAllMocks()
     })
   })
 

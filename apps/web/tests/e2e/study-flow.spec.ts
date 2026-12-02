@@ -12,7 +12,9 @@ test('cria baralho e nota, estuda, vê o fim da sessão e reabre offline', async
     )
   })
   await page.route('**/api/me', (route) =>
-    route.fulfill({ json: { accountId: 'e2e', role: 'user' } }),
+    route.fulfill({
+      json: { accountId: 'e2e', role: 'user', name: 'E2E', email: 'e2e@example.com' },
+    }),
   )
   await page.route('**/api/sync', (route) =>
     route.fulfill({
@@ -23,9 +25,6 @@ test('cria baralho e nota, estuda, vê o fim da sessão e reabre offline', async
         hasMore: false,
       },
     }),
-  )
-  await page.route('**/api/auth/get-session', (route) =>
-    route.fulfill({ json: { user: { name: 'E2E', email: 'e2e@example.com' } } }),
   )
   await page.goto('/')
   const nav = page.getByRole('navigation')
