@@ -198,6 +198,7 @@ export const t = {
     done: 'Sessão concluída',
     loading: 'Preparando a sessão…',
     cardAnnounce: (i: number, n: number) => `Cartão ${i} de ${n}`,
+    lastTime: (grade: string) => `Última vez: ${grade.toLowerCase()}`,
     endSummary: (deck: string, n: number, duration: string) =>
       `${deck} · ${n} ${n === 1 ? 'cartão' : 'cartões'} · ${duration}`,
     saveError: 'Não foi possível gravar a nota. Tente de novo.',

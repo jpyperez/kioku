@@ -12,6 +12,10 @@
   --color-accent-ink: var(--k-accent-ink);
   --color-focus: var(--k-focus);
   --color-danger: var(--k-danger);
+  --color-grade-again: var(--k-grade-again);
+  --color-grade-hard: var(--k-grade-hard);
+  --color-grade-good: var(--k-grade-good);
+  --color-grade-easy: var(--k-grade-easy);
   --font-content: var(--font-content-stack);
   --font-ui: var(--font-ui-stack);
   --font-mono: var(--font-mono-stack);

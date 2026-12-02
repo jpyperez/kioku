@@ -68,3 +68,30 @@ export function CloseIcon(props: IconProps) {
     </Svg>
   )
 }
+
+/** Difícil: ondinha. */
+export function HardIcon(props: IconProps) {
+  return (
+    <Svg className="size-5" {...props}>
+      <path d="M4 12c2-4 4-4 6 0s4 4 6 0 3-3 4-2" />
+    </Svg>
+  )
+}
+
+/** Bom: um visto. */
+export function GoodIcon(props: IconProps) {
+  return (
+    <Svg className="size-5" {...props}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Svg>
+  )
+}
+
+/** Fácil: dois vistos. */
+export function EasyIcon(props: IconProps) {
+  return (
+    <Svg className="size-5" {...props}>
+      <path d="M2.5 12.5l4.5 4.5L15 8.5M10.5 15.5l1.5 1.5L21.5 7.5" />
+    </Svg>
+  )
+}

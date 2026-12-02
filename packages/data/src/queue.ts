@@ -99,14 +99,32 @@ async function activeCard(ctx: Ctx, cardId: string): Promise<CardStateRow> {
 export async function getCardView(
   ctx: Ctx,
   cardId: string,
-): Promise<{ front: string; back: string; deckId: string; isNew: boolean }> {
+): Promise<{
+  front: string
+  back: string
+  deckId: string
+  isNew: boolean
+  /** Nota do registro de revisão mais recente deste cartão; ausente se nunca foi revisado. */
+  lastRating?: Rating
+}> {
   const row = await activeCard(ctx, cardId)
   const note = await ctx.db.notes.get(row.noteId)
   if (!note || note.deletedAt !== null) {
     throw new DataError('card_inactive', 'Este cartão não está mais ativo.')
   }
   const { front, back } = renderCard(note, row.ordinal)
-  return { front, back, deckId: row.deckId, isNew: row.isNew }
+  const logs = await ctx.db.reviewLogs.where('cardId').equals(cardId).toArray()
+  const last = logs.reduce<(typeof logs)[number] | undefined>(
+    (a, l) => (!a || l.reviewedAt > a.reviewedAt ? l : a),
+    undefined,
+  )
+  return {
+    front,
+    back,
+    deckId: row.deckId,
+    isNew: row.isNew,
+    ...(last ? { lastRating: last.rating } : {}),
+  }
 }
 
 export async function previewCardIntervals(

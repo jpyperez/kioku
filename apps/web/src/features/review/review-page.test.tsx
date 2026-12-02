@@ -168,3 +168,43 @@ describe('ReviewPage · cartão que transborda', () => {
     expect(card.querySelector(':scope > .my-auto')).not.toBeNull()
   })
 })
+
+describe('ReviewPage · selo da última resposta', () => {
+  async function renderCard(rating?: 1 | 2 | 3 | 4) {
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Hiragana')
+    const note = await createNote(ctx, {
+      deckId: deck.id,
+      type: 'basico',
+      front: 'ぽ',
+      back: 'po',
+      tags: [],
+    })
+    if (rating) {
+      await ctx.db.reviewLogs.add({
+        id: 'log-1',
+        userId: 'local',
+        cardId: `${note.id}:0`,
+        rating,
+        reviewedAt: ctx.now(),
+        durationMs: 1000,
+        studyDay: '2026-01-01',
+      })
+    }
+    renderApp('/revisao', ctx)
+    await screen.findByText('ぽ')
+  }
+
+  it('cartão já respondido antes mostra o selo e o anuncia para leitor de tela', async () => {
+    await renderCard(1)
+    expect(screen.getByTestId('last-rating-badge')).toHaveAttribute('data-rating', '1')
+    expect(document.querySelector('.review-card .sr-only')?.textContent).toContain(
+      t.review.lastTime(t.review.grades[1]),
+    )
+  })
+
+  it('cartão novo não mostra selo', async () => {
+    await renderCard()
+    expect(screen.queryByTestId('last-rating-badge')).toBeNull()
+  })
+})

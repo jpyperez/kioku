@@ -212,6 +212,27 @@ describe('getCardView', () => {
     expect((await getCardView(ctx, `${n.id}:1`)).front).toBe('[...] b')
   })
 
+  it('lastRating: ausente em cartão novo e a nota do registro mais recente depois de revisado', async () => {
+    const { ctx, add } = await setup()
+    const n = await add('a')
+    const cardId = `${n.id}:0`
+    expect((await getCardView(ctx, cardId)).lastRating).toBeUndefined()
+    const log = (id: string, rating: 1 | 2 | 3 | 4, reviewedAt: number) =>
+      ctx.db.reviewLogs.add({
+        id,
+        userId: LOCAL_USER_ID,
+        cardId,
+        rating,
+        reviewedAt,
+        durationMs: 1000,
+        studyDay: toStudyDay(reviewedAt, TZ, 4),
+      })
+    // O mais recente é gravado primeiro: a ordem de inserção não pode decidir.
+    await log('l2', 1, ctx.now() + 2000)
+    await log('l1', 4, ctx.now() + 1000)
+    expect((await getCardView(ctx, cardId)).lastRating).toBe(1)
+  })
+
   it('erros: inexistente e inativo', async () => {
     const { ctx, add } = await setup()
     const n = await add('a')

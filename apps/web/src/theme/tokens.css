@@ -8,6 +8,10 @@
   --wa-vermilion: #b23a2e;
   --wa-vermilion-ink: #fffaf0;
   --wa-danger: #a32a1f;
+  --wa-grade-again: #a32a1f;
+  --wa-grade-hard: #8a5a00;
+  --wa-grade-good: #2f6b3a;
+  --wa-grade-easy: #2a5a8c;
 
   --wa-sumi: #1b1816;
   --wa-sumi-raised: #26211e;
@@ -17,6 +21,10 @@
   --wa-sumi-vermilion: #e4786a;
   --wa-sumi-vermilion-ink: #1b1816;
   --wa-sumi-danger: #f08a7c;
+  --wa-sumi-grade-again: #f08a7c;
+  --wa-sumi-grade-hard: #e0a84a;
+  --wa-sumi-grade-good: #7fbf8a;
+  --wa-sumi-grade-easy: #7aa8d8;
 
   --font-content-stack:
     "Source Serif 4 Variable", "Noto Sans JP Variable", "Noto Sans KR Variable",
@@ -37,6 +45,10 @@
   --k-accent-ink: var(--wa-vermilion-ink);
   --k-focus: var(--wa-vermilion);
   --k-danger: var(--wa-danger);
+  --k-grade-again: var(--wa-grade-again);
+  --k-grade-hard: var(--wa-grade-hard);
+  --k-grade-good: var(--wa-grade-good);
+  --k-grade-easy: var(--wa-grade-easy);
 }
 
 [data-theme="washi"][data-mode="dark"] {
@@ -50,6 +62,10 @@
   --k-accent-ink: var(--wa-sumi-vermilion-ink);
   --k-focus: var(--wa-sumi-vermilion);
   --k-danger: var(--wa-sumi-danger);
+  --k-grade-again: var(--wa-sumi-grade-again);
+  --k-grade-hard: var(--wa-sumi-grade-hard);
+  --k-grade-good: var(--wa-sumi-grade-good);
+  --k-grade-easy: var(--wa-sumi-grade-easy);
 }
 
 [data-theme="washi"] {

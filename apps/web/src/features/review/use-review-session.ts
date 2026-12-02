@@ -16,6 +16,7 @@ export interface CardView {
   back: string
   deckId: string
   isNew: boolean
+  lastRating?: Rating | undefined
 }
 
 export type SessionState =

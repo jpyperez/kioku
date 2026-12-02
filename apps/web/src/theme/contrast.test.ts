@@ -45,6 +45,15 @@ describe.each(['light', 'dark'] as const)('contraste (%s)', (mode) => {
     ['danger', 'surface', 4.5],
     ['focus', 'surface', 3],
     ['line', 'surface', 3],
+    // Ícones do selo da última resposta (gráfico, 3:1) sobre a base e sobre o próprio selo.
+    ['grade-again', 'surface', 3],
+    ['grade-hard', 'surface', 3],
+    ['grade-good', 'surface', 3],
+    ['grade-easy', 'surface', 3],
+    ['grade-again', 'surface-raised', 3],
+    ['grade-hard', 'surface-raised', 3],
+    ['grade-good', 'surface-raised', 3],
+    ['grade-easy', 'surface-raised', 3],
   ])('%s sobre %s ≥ %d', (fg, bg, min) => {
     expect(ratio(get(fg), get(bg))).toBeGreaterThanOrEqual(min)
   })
