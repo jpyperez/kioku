@@ -89,6 +89,10 @@ async function run(
       continue
     }
     if (res.accountId !== me) throw new SyncError('account_mismatch')
+    // Um servidor que diz "tem mais" sem avançar o cursor nos prenderia aqui para sempre.
+    if (res.hasMore && res.nextCursor <= cursor) {
+      throw new SyncError('server', 'cursor sem avanço com hasMore')
+    }
     pulled += (await applyPull(ctx, res)).changed
     await ackOutbox(ctx, sent)
     pushed += sent.length

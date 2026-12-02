@@ -187,6 +187,34 @@ describe('mecânica da outbox', () => {
     expect(await keys(ctx)).toEqual([])
   })
 
+  it('escrita direta em cardState (put, update e delete) não é capturada', async () => {
+    const ctx = createTestCtx()
+    const d = await createDeck(ctx, 'D')
+    const { cardId } = await noteWithCard(ctx, d.id)
+    await clearOutbox(ctx)
+    const card = await ctx.db.cardState.get(cardId)
+    if (!card) throw new Error('sem cartão')
+    await ctx.db.cardState.put({ ...card, due: card.due + 1 })
+    await ctx.db.cardState.update(cardId, { active: false })
+    await ctx.db.cardState.delete(cardId)
+    expect(await keys(ctx)).toEqual([])
+  })
+
+  it('transação do usuário abortada não deixa linhas na fila nem dados', async () => {
+    const ctx = createTestCtx()
+    const { db } = ctx
+    await expect(
+      db.transaction('rw', [db.decks, db.settings], async () => {
+        await db.decks.put(deck('vai-sumir'))
+        await saveSettings(ctx, { newPerDay: 3 })
+        throw new Error('aborta')
+      }),
+    ).rejects.toThrow('aborta')
+    expect(await keys(ctx)).toEqual([])
+    expect(await db.decks.get('vai-sumir')).toBeUndefined()
+    expect(await db.settings.count()).toBe(0)
+  })
+
   it('captureSuppressed não enfileira o que grava dentro, mas uma gravação concorrente de fora enfileira', async () => {
     const ctx = createTestCtx()
     const { db } = ctx

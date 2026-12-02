@@ -19,8 +19,7 @@ export async function lwwChanges<T extends { id: string; updatedAt: number }>(
   const existing = await table.bulkGet(ids)
   const out: T[] = []
   ids.forEach((key, i) => {
-    const found = existing[i]
-    const local = found === undefined ? undefined : found
+    const local = existing[i]
     const r = byId.get(key) as T
     const merged = local === undefined ? r : mergeRecord(local, r)
     if (local === undefined || !same(local, merged)) out.push(merged)

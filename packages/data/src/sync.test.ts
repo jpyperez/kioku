@@ -163,6 +163,39 @@ describe('applyPull', () => {
     expect((await applyPull(ctx, res)).changed).toBe(0)
     expect(await ctx.db.decks.count()).toBe(1)
   })
+
+  it('reaplicar ReviewLogs e DayMarks é idempotente e não mexe na fila', async () => {
+    const ctx = createTestCtx()
+    const d = await createDeck(ctx, 'A')
+    const note = await createNote(ctx, {
+      deckId: d.id,
+      type: 'basico',
+      front: 'f',
+      back: 'v',
+      tags: [],
+    })
+    await clearOutbox(ctx)
+    const res = response({
+      reviewLogs: [
+        {
+          id: 'log-1',
+          cardId: `${note.id}:0`,
+          rating: 3,
+          reviewedAt: ctx.now() + 1000,
+          durationMs: 1200,
+          studyDay: '2026-01-05',
+        },
+      ],
+      dayMarks: [{ id: 'dm', studyDay: '2026-01-05', goalMetAt: 9 }],
+    })
+    expect((await applyPull(ctx, res)).changed).toBe(2)
+    const card = await ctx.db.cardState.get(`${note.id}:0`)
+    expect((await applyPull(ctx, res)).changed).toBe(0)
+    expect(await ctx.db.reviewLogs.count()).toBe(1)
+    expect(await ctx.db.dayMarks.count()).toBe(1)
+    expect(await ctx.db.cardState.get(`${note.id}:0`)).toEqual(card)
+    expect(await listOutbox(ctx, 10)).toEqual([])
+  })
 })
 
 describe('getSyncState e clearLocalData', () => {

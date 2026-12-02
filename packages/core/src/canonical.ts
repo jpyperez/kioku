@@ -1,4 +1,11 @@
-/** `JSON.stringify` com as chaves de objetos em ordem alfabética (recursivo); arrays mantêm a ordem. */
+/**
+ * `JSON.stringify` com as chaves de objetos em ordem alfabética (recursivo); arrays mantêm a ordem.
+ *
+ * Só aceita dados JSON simples (objetos literais, arrays, strings, números, booleanos, `null`).
+ * `undefined`, funções, `Date`, `Map`/`Set` e `toJSON` NÃO recebem o tratamento do
+ * `JSON.stringify`: o objeto é reconstruído por `Object.fromEntries` antes de serializar, então
+ * instâncias de classe viram objetos simples e `toJSON` é ignorado.
+ */
 export function canonicalStringify(value: unknown): string {
   return JSON.stringify(sortKeys(value))
 }

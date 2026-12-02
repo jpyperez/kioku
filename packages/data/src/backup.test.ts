@@ -238,6 +238,39 @@ describe('importBackup', () => {
     expect(await tables(ctx)).toEqual(before)
   })
 
+  it('reimportar o mesmo backup com as chaves dos objetos em outra ordem é idempotente', async () => {
+    const { ctx } = await seeded()
+    const b = await exportBackup(ctx)
+    const reverseKeys = <T extends object>(o: T): T =>
+      Object.fromEntries(Object.entries(o).reverse()) as T
+    const shuffled: Backup = {
+      ...b,
+      decks: b.decks.map(reverseKeys),
+      notes: b.notes.map(reverseKeys),
+      reviewLogs: b.reviewLogs.map(reverseKeys),
+      dayMarks: b.dayMarks.map(reverseKeys),
+      settings: b.settings === null ? null : reverseKeys(b.settings),
+    }
+    expect(JSON.stringify(shuffled.notes)).not.toBe(JSON.stringify(b.notes))
+    const before = await tables(ctx)
+    expect(await importBackup(ctx, shuffled)).toEqual({
+      decks: 0,
+      notes: 0,
+      reviewLogs: 0,
+      dayMarks: 0,
+    })
+    expect(await tables(ctx)).toEqual(before)
+
+    const fresh = createTestCtx()
+    await importBackup(fresh, b)
+    expect(await importBackup(fresh, shuffled)).toEqual({
+      decks: 0,
+      notes: 0,
+      reviewLogs: 0,
+      dayMarks: 0,
+    })
+  })
+
   it('mesmo conteúdo com chaves em outra ordem no banco não conta como alteração', async () => {
     const ctx = createTestCtx()
     const reversed = Object.fromEntries(Object.entries(note()).reverse()) as unknown as Note

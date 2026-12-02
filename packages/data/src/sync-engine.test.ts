@@ -30,6 +30,8 @@ class FakeServer implements SyncTransport {
   onSync: (() => Promise<void>) | null = null
   failWith: SyncError | null = null
   responseAccountId: string | null = null
+  /** Se definido, força `nextCursor`/`hasMore` da resposta. */
+  forceCursor: { nextCursor: number; hasMore: boolean } | null = null
   inFlight = 0
   maxInFlight = 0
 
@@ -54,8 +56,8 @@ class FakeServer implements SyncTransport {
       return {
         accountId: this.responseAccountId ?? this.accountId,
         changes: page ?? empty(),
-        nextCursor: req.cursor + 1,
-        hasMore: this.pages.length > 0,
+        nextCursor: this.forceCursor?.nextCursor ?? req.cursor + 1,
+        hasMore: this.forceCursor?.hasMore ?? this.pages.length > 0,
       }
     } finally {
       this.inFlight -= 1
@@ -200,10 +202,37 @@ describe('syncOnce', () => {
     const server = new FakeServer()
     await createDeck(ctx, 'A')
     server.responseAccountId = 'zzz'
+    server.pages = [
+      { ...empty(), decks: [{ id: 'alheio', name: 'x', updatedAt: 5, deletedAt: null }] },
+    ]
     const err = await syncOnce(ctx, server).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(SyncError)
     expect(err).toMatchObject({ code: 'account_mismatch' })
-    expect((await getSyncState(ctx)).pending).toBe(1)
+    const state = await getSyncState(ctx)
+    expect(state.pending).toBe(1)
+    expect(state.lastSyncAt).toBeNull()
+    expect(await ctx.db.decks.get('alheio')).toBeUndefined()
+  })
+
+  it('servidor com hasMore e nextCursor sem avanço vira server, sem laço infinito', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await seedNote(ctx)
+    server.forceCursor = { nextCursor: 0, hasMore: true }
+    const err = await syncOnce(ctx, server).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(SyncError)
+    expect(err).toMatchObject({ code: 'server' })
+    expect(server.calls).toHaveLength(1)
+    expect((await getSyncState(ctx)).lastSyncAt).toBeNull()
+  })
+
+  it('nextCursor menor que o atual com hasMore também vira server', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.meta.put({ key: 'accountId', value: 'a' })
+    await ctx.db.meta.put({ key: 'syncCursor', value: 10 })
+    server.forceCursor = { nextCursor: 3, hasMore: true }
+    await expect(syncOnce(ctx, server)).rejects.toMatchObject({ code: 'server' })
   })
 
   it('erro de rede propaga e deixa a fila intacta', async () => {
@@ -212,7 +241,9 @@ describe('syncOnce', () => {
     await seedNote(ctx)
     server.failWith = new SyncError('network', 'offline')
     await expect(syncOnce(ctx, server)).rejects.toMatchObject({ code: 'network' })
-    expect((await getSyncState(ctx)).pending).toBe(2)
+    const state = await getSyncState(ctx)
+    expect(state.pending).toBe(2)
+    expect(state.lastSyncAt).toBeNull()
   })
 
   it('hasMore busca as páginas seguintes com changes vazias', async () => {
