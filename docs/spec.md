@@ -233,6 +233,12 @@ Responsável por — e coberto por testes antes do código:
 
 **Pós-MVP:** tema B2 · Mochi com mascote, imagens nos cartões (v1.1), convites por qualquer usuário, tempo real, swipe no mobile, i18n.
 
+### M3a · Sequência na interface — implementado (2026-12-02)
+
+**Entregue:** `getStreakSummary` em `@kioku/data` (sequência, aviso e semana), chama + número e avisos (proteção usada / sequência recomeça) na tela Hoje, passo de celebração da sequência no fim da sessão (botão "Continuar" quando a meta do dia fecha) e teste e2e que atravessa a celebração.
+
+**Falta:** calendário/heatmap, conquistas, meta e lembrete nos Ajustes, M3b (Web Push + cron). Lacunas conhecidas: verificação visual no navegador da celebração (escuro, 375px, movimento reduzido); contraste do ícone congelado e dos anéis de dias vazios; breve troca link→botão no fim da sessão enquanto a sequência carrega; foco após "Continuar".
+
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 
 **Concluídas no M1a (2026-12-01):** `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2; validar `rolloverHour` (faixa e inteiro); export CSV com guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`); tags com espaço (regra no parser/export); import CSV com decodificação Windows-1252 (Excel brasileiro).
