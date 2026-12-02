@@ -1,5 +1,6 @@
 import { cardStage, countReviews, type DailyGoal, type StudyDay, toStudyDay } from '@kioku/core'
 import type { Ctx } from './ctx'
+import { compareDecks } from './decks'
 import { newBudgetLeft } from './queue'
 import { getSettings } from './settings'
 
@@ -39,9 +40,7 @@ export async function getDeckCounts(ctx: Ctx): Promise<DeckCounts[]> {
     ctx.db.notes.toArray(),
   ])
   const liveNotes = new Set(notes.filter((n) => n.deletedAt === null).map((n) => n.id))
-  const live = decks
-    .filter((d) => d.deletedAt === null)
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  const live = decks.filter((d) => d.deletedAt === null).sort(compareDecks)
   return live.map((d) => {
     const mine = rows.filter((r) => r.deckId === d.id && r.active && liveNotes.has(r.noteId))
     return {

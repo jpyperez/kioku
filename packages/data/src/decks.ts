@@ -18,6 +18,14 @@ function validName(name: string): string {
   return trimmed
 }
 
+/** Ordem de exibição: posição escolhida (quem não tem vai depois), desempate por nome. */
+export function compareDecks(a: Deck, b: Deck): number {
+  const pa = a.position ?? Number.POSITIVE_INFINITY
+  const pb = b.position ?? Number.POSITIVE_INFINITY
+  if (pa !== pb) return pa < pb ? -1 : 1
+  return a.name.localeCompare(b.name, 'pt-BR')
+}
+
 async function liveDeck(ctx: Ctx, id: string): Promise<Deck> {
   const deck = await ctx.db.decks.get(id)
   if (!deck || deck.deletedAt !== null) {
@@ -27,15 +35,22 @@ async function liveDeck(ctx: Ctx, id: string): Promise<Deck> {
 }
 
 export async function createDeck(ctx: Ctx, name: string): Promise<Deck> {
-  const deck: Deck = {
-    id: newId(),
-    userId: LOCAL_USER_ID,
-    name: validName(name),
-    updatedAt: ctx.now(),
-    deletedAt: null,
-  }
-  await ctx.db.decks.add(deck)
-  return deck
+  const validated = validName(name)
+  return ctx.db.transaction('rw', ctx.db.decks, async () => {
+    // Baralho novo entra no fim da ordem do usuário.
+    const live = await ctx.db.decks.filter((d) => d.deletedAt === null).toArray()
+    const last = live.reduce((max, d) => Math.max(max, d.position ?? -1), -1)
+    const deck: Deck = {
+      id: newId(),
+      userId: LOCAL_USER_ID,
+      name: validated,
+      position: last + 1,
+      updatedAt: ctx.now(),
+      deletedAt: null,
+    }
+    await ctx.db.decks.add(deck)
+    return deck
+  })
 }
 
 export async function renameDeck(ctx: Ctx, id: string, name: string): Promise<Deck> {
@@ -66,5 +81,32 @@ export async function deleteDeck(ctx: Ctx, id: string): Promise<void> {
 
 export async function listDecks(ctx: Ctx): Promise<Deck[]> {
   const decks = await ctx.db.decks.filter((d) => d.deletedAt === null).toArray()
-  return decks.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  // Linhas antigas (anteriores à ordenação) não têm `position`: valem como `null`.
+  return decks.map((d) => ({ ...d, position: d.position ?? null })).sort(compareDecks)
+}
+
+/**
+ * Grava a ordem escolhida pelo usuário. `orderedIds` é a lista completa na nova ordem; baralhos
+ * vivos que ficarem de fora seguem no fim, na ordem de antes; ids desconhecidos são ignorados.
+ * Só os baralhos cuja posição mudou são regravados (e sincronizados).
+ */
+export async function reorderDecks(ctx: Ctx, orderedIds: string[]): Promise<void> {
+  await ctx.db.transaction('rw', ctx.db.decks, async () => {
+    const live = await listDecks(ctx)
+    const byId = new Map(live.map((d) => [d.id, d]))
+    const seen = new Set<string>()
+    const ordered: Deck[] = []
+    for (const id of orderedIds) {
+      const d = byId.get(id)
+      if (d && !seen.has(id)) {
+        seen.add(id)
+        ordered.push(d)
+      }
+    }
+    for (const d of live) if (!seen.has(d.id)) ordered.push(d)
+    const now = ctx.now()
+    for (const [position, d] of ordered.entries()) {
+      if (d.position !== position) await ctx.db.decks.put({ ...d, position, updatedAt: now })
+    }
+  })
 }

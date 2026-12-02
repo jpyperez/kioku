@@ -6,6 +6,11 @@ export interface Deck {
   id: string
   userId: string
   name: string
+  /**
+   * Posição escolhida pelo usuário (0 = primeiro). Ausente ou `null`: nunca ordenado (baralhos
+   * anteriores à ordenação), vai depois dos ordenados.
+   */
+  position?: number | null
   updatedAt: number
   deletedAt: number | null
 }

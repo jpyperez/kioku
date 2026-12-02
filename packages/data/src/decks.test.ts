@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDeck, deleteDeck, listDecks, renameDeck } from './decks'
+import { createDeck, deleteDeck, listDecks, renameDeck, reorderDecks } from './decks'
 import { DataError } from './errors'
 import { createNote, getNote, listNotes } from './notes'
 import { createTestCtx } from './test-utils'
@@ -56,12 +56,22 @@ describe('renameDeck', () => {
 })
 
 describe('listDecks', () => {
-  it('ordena por nome (pt-BR) e omite apagados', async () => {
+  it('segue a ordem do usuário (criação, por padrão) e omite apagados', async () => {
     const ctx = createTestCtx()
     await createDeck(ctx, 'Bio')
     await createDeck(ctx, 'Ágata')
     const z = await createDeck(ctx, 'Zoologia')
     await deleteDeck(ctx, z.id)
+    expect((await listDecks(ctx)).map((d) => d.name)).toEqual(['Bio', 'Ágata'])
+  })
+
+  it('sem ordem escolhida (position null), desempata por nome pt-BR', async () => {
+    const ctx = createTestCtx()
+    const legacy = { userId: 'local', updatedAt: 1, deletedAt: null }
+    await ctx.db.decks.bulkAdd([
+      { ...legacy, id: '1', name: 'Bio' },
+      { ...legacy, id: '2', name: 'Ágata' },
+    ])
     expect((await listDecks(ctx)).map((d) => d.name)).toEqual(['Ágata', 'Bio'])
   })
 })
@@ -104,5 +114,70 @@ describe('deleteDeck', () => {
   it('baralho inexistente lança deck_not_found', async () => {
     const ctx = createTestCtx()
     await expect(deleteDeck(ctx, 'nada')).rejects.toMatchObject({ code: 'deck_not_found' })
+  })
+})
+
+describe('ordem dos baralhos', () => {
+  const names = async (ctx: ReturnType<typeof createTestCtx>) =>
+    (await listDecks(ctx)).map((d) => d.name)
+
+  it('baralho novo entra no fim da ordem, mesmo que o nome venha antes no alfabeto', async () => {
+    const ctx = createTestCtx()
+    await createDeck(ctx, 'Zebra')
+    await createDeck(ctx, 'Abelha')
+    expect(await names(ctx)).toEqual(['Zebra', 'Abelha'])
+  })
+
+  it('reorderDecks grava a nova ordem e só mexe (updatedAt) em quem mudou de posição', async () => {
+    const ctx = createTestCtx()
+    const a = await createDeck(ctx, 'A')
+    const b = await createDeck(ctx, 'B')
+    const c = await createDeck(ctx, 'C')
+    ctx.advance(1000)
+    await reorderDecks(ctx, [a.id, c.id, b.id])
+    expect(await names(ctx)).toEqual(['A', 'C', 'B'])
+    expect((await ctx.db.decks.get(a.id))?.updatedAt).toBe(a.updatedAt) // A não mudou
+    expect((await ctx.db.decks.get(b.id))?.updatedAt).toBe(ctx.now())
+    expect((await ctx.db.decks.get(c.id))?.updatedAt).toBe(ctx.now())
+  })
+
+  it('reorderDecks ignora ids desconhecidos/repetidos e mantém no fim quem ficou de fora', async () => {
+    const ctx = createTestCtx()
+    const a = await createDeck(ctx, 'A')
+    const b = await createDeck(ctx, 'B')
+    await createDeck(ctx, 'C')
+    await reorderDecks(ctx, [b.id, 'nao-existe', b.id])
+    expect(await names(ctx)).toEqual(['B', 'A', 'C'])
+    expect((await listDecks(ctx)).map((d) => d.position)).toEqual([0, 1, 2])
+    expect(a.id).toBeDefined()
+  })
+
+  it('apagado não conta; o seguinte continua depois do último vivo', async () => {
+    const ctx = createTestCtx()
+    const a = await createDeck(ctx, 'A')
+    const b = await createDeck(ctx, 'B')
+    await deleteDeck(ctx, b.id)
+    await createDeck(ctx, 'C')
+    expect(await names(ctx)).toEqual(['A', 'C'])
+    expect(a.id).toBeDefined()
+  })
+
+  it('baralhos antigos, sem position, vêm depois dos ordenados e entre si por nome', async () => {
+    const ctx = createTestCtx()
+    const legacy = { userId: 'local', updatedAt: 1, deletedAt: null }
+    await ctx.db.decks.bulkAdd([
+      { ...legacy, id: 'l2', name: 'Beta' },
+      { ...legacy, id: 'l1', name: 'Alfa' },
+    ])
+    await createDeck(ctx, 'Zeta')
+    expect(await names(ctx)).toEqual(['Zeta', 'Alfa', 'Beta'])
+  })
+
+  it('renomear preserva a posição', async () => {
+    const ctx = createTestCtx()
+    await createDeck(ctx, 'A')
+    const b = await createDeck(ctx, 'B')
+    await renameDeck(ctx, b.id, 'Beta')
+    expect(await names(ctx)).toEqual(['A', 'Beta'])
   })
 })

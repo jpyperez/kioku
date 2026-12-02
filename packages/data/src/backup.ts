@@ -145,6 +145,8 @@ function parseDeck(v: unknown, i: number): Deck {
     id: id(o, 'id', w),
     userId: LOCAL_USER_ID,
     name: str(o, 'name', w, LIMITS.deckName),
+    // Backups antigos (sem ordenação) não trazem `position`.
+    position: o.position === undefined || o.position === null ? null : int4(o, 'position', w),
     updatedAt: ms(o, 'updatedAt', w),
     deletedAt: msOrNull(o, 'deletedAt', w),
   }
