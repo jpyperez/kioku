@@ -60,6 +60,7 @@ export const t = {
     renameTitle: 'Renomear baralho',
     nameLabel: 'Nome do baralho',
     save: 'Salvar',
+    created: (name: string) => `Baralho "${name}" criado`,
     rename: 'Renomear',
     delete: 'Apagar',
     importCsv: 'Importar CSV',

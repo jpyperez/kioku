@@ -14,6 +14,7 @@ import { Button } from '../../ui/button'
 import { ConfirmDialog } from '../../ui/dialog'
 import { downloadText } from '../../ui/download'
 import { Menu, MenuItem } from '../../ui/menu'
+import { useToast } from '../../ui/toast'
 import { CsvImportDialog } from '../settings/csv-import-dialog'
 import { DeckFormDialog } from './deck-form'
 
@@ -51,6 +52,7 @@ interface DecksPageProps {
 
 export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPageProps = {}) {
   const navigate = useNavigate()
+  const toast = useToast()
   const rows = useLiveData(loadRows)
   const [dialog, setDialog] = useState<Dialog>(initialCreate ? { kind: 'create' } : null)
   const close = () => {
@@ -121,7 +123,10 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
           open
           onOpenChange={(o) => !o && close()}
           title={t.decks.newDeck}
-          onSubmit={async (name) => void (await createDeck(ctx, name))}
+          onSubmit={async (name) => {
+            const deck = await createDeck(ctx, name)
+            toast(t.decks.created(deck.name))
+          }}
         />
       ) : null}
       {dialog?.kind === 'rename' ? (

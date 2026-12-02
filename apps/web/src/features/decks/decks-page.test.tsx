@@ -22,6 +22,7 @@ describe('DecksPage', () => {
     await user.click(screen.getByRole('button', { name: t.decks.save }))
     expect(await screen.findByRole('link', { name: /Inglês/ })).toBeInTheDocument()
     expect((await listDecks(ctx)).map((d) => d.name)).toEqual(['Inglês'])
+    expect(await screen.findByText(t.decks.created('Inglês'))).toBeInTheDocument()
   })
 
   it('nome vazio mostra o erro do DataError e mantém o formulário aberto', async () => {
