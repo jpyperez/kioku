@@ -9,6 +9,7 @@ import { DeckNotesPage } from './features/decks/deck-notes-page'
 import { DecksPage } from './features/decks/decks-page'
 import { NoteEditor } from './features/editor/note-editor'
 import { InvitePage } from './features/invite/invite-page'
+import { ProgressPage } from './features/progress/progress-page'
 import { ReviewPage } from './features/review/review-page'
 import { SettingsPage } from './features/settings/settings-page'
 import { TodayPage } from './features/today/today-page'
@@ -53,6 +54,11 @@ const reviewRoute = createRoute({
     ...(s.mais === true || s.mais === 'true' ? { mais: true as const } : {}),
   }),
   component: ReviewRoute,
+})
+const progressRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/progresso',
+  component: ProgressPage,
 })
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -109,6 +115,7 @@ export const routeTree = rootRoute.addChildren([
   newNoteRoute,
   noteRoute,
   reviewRoute,
+  progressRoute,
   settingsRoute,
   inviteRoute,
 ])

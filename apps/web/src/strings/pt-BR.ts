@@ -36,6 +36,7 @@ export const t = {
     today: 'Hoje',
     decks: 'Baralhos',
     new: 'Novo',
+    progress: 'Progresso',
     settings: 'Ajustes',
   },
   today: {
@@ -54,6 +55,28 @@ export const t = {
     editHint: 'Arraste pela alça para mudar a ordem.',
     goalLabel: 'Meta do dia',
     goalMet: 'Meta do dia atingida',
+  },
+  progress: {
+    title: 'Progresso',
+    summary: (current: number, longest: number) =>
+      `Sequência atual: ${current} ${current === 1 ? 'dia' : 'dias'} · Maior sequência: ${longest} ${longest === 1 ? 'dia' : 'dias'}`,
+    heatmapHeading: 'Últimas 20 semanas',
+    heatmapLabel: (met: number, frozen: number) =>
+      `Últimas 20 semanas: ${met} ${met === 1 ? 'dia cumprido' : 'dias cumpridos'}, ${frozen} ${frozen === 1 ? 'protegido' : 'protegidos'}`,
+    legend: { met: 'Cumprido', frozen: 'Protegido', none: 'Sem estudo' },
+    achievementsHeading: 'Conquistas',
+    achievementName: (id: string) =>
+      ({
+        'streak-7': '7 dias seguidos',
+        'streak-30': '30 dias seguidos',
+        'streak-100': '100 dias seguidos',
+        'streak-365': '365 dias seguidos',
+        'reviews-1000': '1.000 revisões',
+        'reviews-10000': '10.000 revisões',
+      })[id] ?? id,
+    achievementProgress: (value: number, threshold: number) =>
+      `${value.toLocaleString('pt-BR')} / ${threshold.toLocaleString('pt-BR')}`,
+    unlocked: 'Conquistada',
   },
   streak: {
     label: (n: number) => `${n} ${n === 1 ? 'dia seguido' : 'dias seguidos'}`,
