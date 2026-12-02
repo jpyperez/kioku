@@ -2,7 +2,7 @@ import type { Rating } from '@kioku/core'
 import { useEffect, useState } from 'react'
 import { CloseIcon, EasyIcon, GoodIcon, HardIcon } from '../../ui/icons'
 
-const SHOW_MS = 2000
+const SHOW_MS = 1000
 
 const BY_RATING = {
   1: { Icon: CloseIcon, color: 'text-grade-again' },
@@ -12,7 +12,7 @@ const BY_RATING = {
 } as const
 
 /**
- * Retorno visual da nota que você acabou de dar ao cartão anterior: aparece ~2 s no cartão seguinte
+ * Retorno visual da nota que você acabou de dar ao cartão anterior: aparece ~1 s no cartão seguinte
  * e some sozinho, mesmo antes de revelar. Só visual; não mostra o histórico da nota, para ninguém
  * tentar "acertar" em vez de dizer honestamente se sabe.
  */

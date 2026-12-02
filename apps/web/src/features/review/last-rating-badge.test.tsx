@@ -8,12 +8,12 @@ afterEach(() => vi.useRealTimers())
 const NAMES = ['again', 'hard', 'good', 'easy'] as const
 
 describe('LastRatingBadge', () => {
-  it('aparece na hora e some sozinho depois de 2 segundos', () => {
+  it('aparece na hora e some sozinho depois de 1 segundo', () => {
     render(<LastRatingBadge rating={1} />)
     const badge = screen.getByTestId('last-rating-badge')
     expect(badge).toHaveAttribute('data-state', 'visible')
     act(() => {
-      vi.advanceTimersByTime(1999)
+      vi.advanceTimersByTime(999)
     })
     expect(badge).toHaveAttribute('data-state', 'visible')
     act(() => {
