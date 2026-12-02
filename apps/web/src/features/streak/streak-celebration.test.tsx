@@ -1,9 +1,10 @@
+import type { StreakSummary } from '@kioku/data'
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../strings/pt-BR'
 import { StreakCelebration } from './streak-celebration'
 
-const week = [
+const week: StreakSummary['week'] = [
   { studyDay: '2026-11-26', status: 'missed' },
   { studyDay: '2026-11-27', status: 'none' },
   { studyDay: '2026-11-28', status: 'met' },
@@ -11,7 +12,7 @@ const week = [
   { studyDay: '2026-11-30', status: 'met' },
   { studyDay: '2026-12-01', status: 'met' },
   { studyDay: '2026-12-02', status: 'met' },
-] as never
+]
 
 function stubMotion(reduce: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -48,7 +49,13 @@ describe('StreakCelebration', () => {
   it('o texto acessível já traz a sequência final', () => {
     stubMotion(false)
     render(<StreakCelebration before={4} current={5} week={week} />)
-    expect(screen.getByRole('status')).toHaveTextContent(t.streak.label(5))
+    expect(screen.getByRole('heading', { name: t.streak.label(5) })).toBeInTheDocument()
+  })
+
+  it('o título recebe o foco ao montar', () => {
+    stubMotion(false)
+    render(<StreakCelebration before={4} current={5} week={week} />)
+    expect(screen.getByRole('heading', { name: t.streak.label(5) })).toHaveFocus()
   })
 
   it('a tira tem 7 dias e marca met e frozen de forma distinta', () => {

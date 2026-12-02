@@ -1,5 +1,5 @@
 import type { StreakSummary } from '@kioku/data'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../../strings/pt-BR'
 import { Flame } from './flame'
 
@@ -88,11 +88,14 @@ export function StreakCelebration({
     return () => clearTimeout(id)
   }, [reduced, current])
 
+  const ref = useRef<HTMLHeadingElement>(null)
+  useEffect(() => ref.current?.focus({ preventScroll: true }), [])
+
   return (
     <div className="flex flex-col items-center gap-5">
-      <p role="status" className="sr-only">
+      <h2 ref={ref} tabIndex={-1} className="sr-only">
         {t.streak.label(current)}
-      </p>
+      </h2>
       <div aria-hidden className="flex flex-col items-center gap-1">
         <Flame lit className="stamp-in size-20" />
         <div className="h-16 overflow-hidden">

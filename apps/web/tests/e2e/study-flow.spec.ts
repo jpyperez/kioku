@@ -57,7 +57,7 @@ test('cria baralho e nota, estuda, vê o fim da sessão e reabre offline', async
 
   // A primeira revisão fecha a meta do dia: celebra a sequência antes de voltar
   await page.getByRole('button', { name: 'Continuar' }).click()
-  await expect(page.getByRole('status').filter({ hasText: '1 dia seguido' })).toBeAttached()
+  await expect(page.getByRole('heading', { name: '1 dia seguido' })).toBeAttached()
 
   // Volta a Hoje: sequência acesa e nada vencido
   await page.getByRole('link', { name: 'Continuar' }).click()
