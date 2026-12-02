@@ -73,7 +73,7 @@ function AppLayout() {
       )}
       <main
         data-scroll-root
-        className="min-h-0 flex-1 overflow-y-auto font-ui [overscroll-behavior-y:contain] pt-[env(safe-area-inset-top)]"
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden font-ui [overscroll-behavior-y:contain] pt-[env(safe-area-inset-top)]"
       >
         <Outlet />
       </main>

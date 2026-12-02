@@ -16,7 +16,7 @@ import {
 const DEFAULT_TIME = '20:00'
 
 const inputClass =
-  'min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60'
+  'min-h-11 w-full min-w-0 max-w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60'
 
 export function ReminderSection() {
   const settings = useLiveData(getSettings)

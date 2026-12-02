@@ -113,3 +113,23 @@ describe('SettingsPage', () => {
     expect(await files[0]?.blob.text()).toContain('ubiquitous')
   })
 })
+
+describe('SettingsPage · sem rolagem horizontal', () => {
+  it('seletor de fuso e campos numéricos podem encolher e nunca passam da largura do cartão', async () => {
+    renderApp('/ajustes')
+    const fields = [
+      await screen.findByLabelText(t.settings.study.timezone),
+      await screen.findByLabelText(t.settings.study.goal),
+      await screen.findByLabelText(t.settings.study.newPerDay),
+    ]
+    for (const f of fields) expect(f).toHaveClass('min-w-0', 'max-w-full')
+  })
+
+  it('o campo de hora do lembrete também', async () => {
+    renderApp('/ajustes')
+    expect(await screen.findByLabelText(t.settings.reminder.time)).toHaveClass(
+      'min-w-0',
+      'max-w-full',
+    )
+  })
+})

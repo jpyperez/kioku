@@ -42,6 +42,17 @@ describe('AppShell', () => {
     }
   })
 
+  it('a região de rolagem trava a rolagem horizontal', async () => {
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/baralhos'] }))
+    const { container } = render(
+      <SessionContext.Provider value={signedInSession}>
+        <RouterProvider router={router} />
+      </SessionContext.Provider>,
+    )
+    await screen.findByRole('navigation')
+    expect(container.querySelector('[data-scroll-root]')).toHaveClass('overflow-x-hidden')
+  })
+
   it('rotas públicas (convite) ficam fora do portão de login', () => {
     expect(isPublicPath('/convite/abc')).toBe(true)
     expect(isPublicPath('/baralhos')).toBe(false)

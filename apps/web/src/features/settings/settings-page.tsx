@@ -14,7 +14,7 @@ import { InvitesSection } from './invites-section'
 import { ReminderSection } from './reminder-section'
 
 const inputClass =
-  'min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus'
+  'min-h-11 w-full min-w-0 max-w-full rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus'
 
 /** Campo numérico que grava ao sair (blur) ou com Enter; se `commit` lançar, o texto fica e o erro aparece. */
 function NumberField({
