@@ -48,6 +48,14 @@ describe('ProgressPage', () => {
       .closest('li') as HTMLElement
     expect(within(item).getByText(t.progress.unlocked)).toBeInTheDocument()
     expect(screen.getAllByText(t.progress.unlocked)).toHaveLength(1)
+    expect(item.className).toContain('border-accent')
+    expect(item.className).not.toContain('border-line')
+    const locked = screen
+      .getByText(t.progress.achievementName('streak-30'))
+      .closest('li') as HTMLElement
+    expect(locked.className).toContain('border-line')
+    expect(locked.className).not.toContain('border-accent')
+    expect(locked.className).not.toContain('opacity')
   })
 
   it('protegido: dia salvo por proteção conta como protegido', async () => {

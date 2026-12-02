@@ -3,10 +3,11 @@ import { useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
 import { formatStudyDay } from '../../ui/format'
 
-// O dia vira à meia-noite do dia de estudo: reler de vez em quando.
+// O dia de estudo vira na hora de virada (dayRolloverHour): reler de vez em quando.
 const LIVE_CLOCK = { refreshMs: 30_000 }
 
-const cardClass = 'rounded-card border border-line bg-surface-raised'
+const cardBase = 'rounded-card border bg-surface-raised'
+const cardClass = `${cardBase} border-line`
 
 // Estado nunca só por cor: preenchido (cumprido), só contorno (protegido), apagado (sem estudo).
 function cellClass(day: ProgressDay, today: string): string {
@@ -33,8 +34,8 @@ function Achievement({ a }: { a: ProgressAchievement }) {
   return (
     <li
       data-unlocked={a.unlocked}
-      className={`flex flex-col items-center gap-1.5 p-3 text-center ${cardClass} ${
-        a.unlocked ? 'border-accent text-accent' : 'text-ink-muted opacity-70'
+      className={`flex flex-col items-center gap-1.5 p-3 text-center ${cardBase} ${
+        a.unlocked ? 'border-accent text-accent' : 'border-line text-ink-muted'
       }`}
     >
       <span

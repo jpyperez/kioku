@@ -1,3 +1,15 @@
+import type { AchievementId } from '@kioku/core'
+import { PROGRESS_WEEKS } from '@kioku/data'
+
+const ACHIEVEMENT_NAMES: Record<AchievementId, string> = {
+  'streak-7': '7 dias seguidos',
+  'streak-30': '30 dias seguidos',
+  'streak-100': '100 dias seguidos',
+  'streak-365': '365 dias seguidos',
+  'reviews-1000': '1.000 revisões',
+  'reviews-10000': '10.000 revisões',
+}
+
 export const t = {
   auth: {
     title: 'Kioku',
@@ -59,20 +71,12 @@ export const t = {
     title: 'Progresso',
     summary: (current: number, longest: number) =>
       `Sequência atual: ${current} ${current === 1 ? 'dia' : 'dias'} · Maior sequência: ${longest} ${longest === 1 ? 'dia' : 'dias'}`,
-    heatmapHeading: 'Últimas 20 semanas',
+    heatmapHeading: `Últimas ${PROGRESS_WEEKS} semanas`,
     heatmapLabel: (met: number, frozen: number) =>
-      `Últimas 20 semanas: ${met} ${met === 1 ? 'dia cumprido' : 'dias cumpridos'}, ${frozen} ${frozen === 1 ? 'protegido' : 'protegidos'}`,
+      `Últimas ${PROGRESS_WEEKS} semanas: ${met} ${met === 1 ? 'dia cumprido' : 'dias cumpridos'}, ${frozen} ${frozen === 1 ? 'protegido' : 'protegidos'}`,
     legend: { met: 'Cumprido', frozen: 'Protegido', none: 'Sem estudo' },
     achievementsHeading: 'Conquistas',
-    achievementName: (id: string) =>
-      ({
-        'streak-7': '7 dias seguidos',
-        'streak-30': '30 dias seguidos',
-        'streak-100': '100 dias seguidos',
-        'streak-365': '365 dias seguidos',
-        'reviews-1000': '1.000 revisões',
-        'reviews-10000': '10.000 revisões',
-      })[id] ?? id,
+    achievementName: (id: AchievementId) => ACHIEVEMENT_NAMES[id],
     achievementProgress: (value: number, threshold: number) =>
       `${value.toLocaleString('pt-BR')} / ${threshold.toLocaleString('pt-BR')}`,
     unlocked: 'Conquistada',
