@@ -7,6 +7,7 @@ import {
   precacheAndRoute,
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { CacheFirst } from 'workbox-strategies'
 
 const DEFAULT_TITLE = 'Kioku'
 // Igual ao texto enviado por apps/api/src/push/run-reminders.ts (o sw não importa o core para não empacotá-lo inteiro).
@@ -101,6 +102,13 @@ function registerHandlers(scope: WorkerScope): void {
   // O callback do OAuth (/api/auth/callback/google) é uma navegação; o SW não pode devolver a casca.
   registerRoute(
     new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/^\/api\//] }),
+  )
+
+  // Fontes fora do pré-cache (kanji e hangul raros): na primeira vez baixa, depois fica salva.
+  registerRoute(
+    ({ request }) => request.destination === 'font',
+    // Sem expiração: são poucas fatias fixas (o conjunto inteiro de kanji/hangul raros passa de poucos MB).
+    new CacheFirst({ cacheName: 'kioku-fonts' }),
   )
 
   scope.addEventListener('push', (event) => {

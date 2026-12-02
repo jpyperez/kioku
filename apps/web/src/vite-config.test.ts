@@ -17,6 +17,14 @@ describe('vite.config', () => {
     expect(injectManifestOptions.globPatterns).toEqual(['**/*.{js,css,html,woff2,png,svg}'])
   })
 
+  it('fontes de kanji e hangul raros ficam fora do pré-cache e vão para um cache de execução', () => {
+    expect(injectManifestOptions.globIgnores).toContain('**/fonts-lazy/**')
+    const sw = read('./sw.ts')
+    expect(sw).toContain('CacheFirst')
+    expect(sw).toContain("request.destination === 'font'")
+    expect(read('../vite.config.ts')).toContain('fonts-lazy')
+  })
+
   it('o service worker não engole /api/ (o callback do OAuth é uma navegação)', () => {
     const sw = read('./sw.ts')
     const m = sw.match(/denylist:\s*\[(\/.+\/)\]/)

@@ -17,7 +17,10 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/noto-sans-jp": "^5.3.1",
+    "@fontsource-variable/noto-sans-kr": "^5.3.1",
     "@fontsource-variable/source-serif-4": "^5.3.1",
+    "@fontsource/noto-serif-hebrew": "^5.3.0",
     "@kioku/core": "workspace:*",
     "@kioku/data": "workspace:*",
     "@radix-ui/react-alert-dialog": "^1.2.1",
@@ -33,7 +36,8 @@
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
     "rehype-sanitize": "^6.0.0",
-    "remark-math": "^6.0.0"
+    "remark-math": "^6.0.0",
+    "workbox-strategies": "^7.4.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

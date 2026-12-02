@@ -18,8 +18,8 @@
   --wa-sumi-vermilion-ink: #1b1816;
   --wa-sumi-danger: #f08a7c;
 
-  --font-content-stack: "Source Serif 4 Variable", Georgia, serif;
-  --font-ui-stack: "Inter Variable", system-ui, sans-serif;
+  --font-content-stack: "Source Serif 4 Variable", "Noto Sans JP Variable", "Noto Sans KR Variable", "Noto Serif Hebrew", Georgia, serif;
+  --font-ui-stack: -apple-system, "Inter Variable", system-ui, sans-serif;
   --font-mono-stack: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
