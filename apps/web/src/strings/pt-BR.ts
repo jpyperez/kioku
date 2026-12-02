@@ -174,6 +174,10 @@ export const t = {
         'Permissão negada. Para receber lembretes, libere as notificações nas configurações do aparelho.',
       unauthorized: 'Sua sessão expirou. Entre de novo para ativar o lembrete.',
       failed: 'Não foi possível ativar o lembrete agora. Tente de novo mais tarde.',
+      noWorker:
+        'As notificações não estão disponíveis neste momento. Recarregue o app e tente de novo.',
+      notOnDevice: 'Este aparelho ainda não recebe o lembrete.',
+      activateHere: 'Ativar neste aparelho',
       disableFailed: 'O lembrete foi desligado, mas não foi possível remover a assinatura agora.',
     },
     data: {

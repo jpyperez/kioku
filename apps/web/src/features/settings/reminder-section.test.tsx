@@ -12,6 +12,7 @@ const push = vi.hoisted(() => ({
   pushSupport: vi.fn(() => 'ready'),
   enablePush: vi.fn(async () => {}),
   disablePush: vi.fn(async () => {}),
+  hasLocalSubscription: vi.fn(async () => true),
 }))
 
 vi.mock('./push-client', async (orig) => ({
@@ -44,6 +45,7 @@ beforeEach(() => {
   push.pushSupport.mockReturnValue('ready')
   push.enablePush.mockReset().mockResolvedValue(undefined)
   push.disablePush.mockReset().mockResolvedValue(undefined)
+  push.hasLocalSubscription.mockReset().mockResolvedValue(true)
 })
 afterEach(() => vi.clearAllMocks())
 
@@ -153,5 +155,60 @@ describe('ReminderSection', () => {
     expect(await screen.findByText(r.signedOut)).toBeInTheDocument()
     expect(screen.getByLabelText(r.toggle)).toBeDisabled()
     expect(push.enablePush).not.toHaveBeenCalled()
+  })
+
+  async function viewOn(session = signedInSession) {
+    const ctx = makeTestCtx()
+    await saveSettings(ctx, { reminderAt: '07:30' })
+    setCtxForTests(ctx)
+    render(
+      <SessionContext.Provider value={session}>
+        <ReminderSection />
+      </SessionContext.Provider>,
+    )
+    return ctx
+  }
+
+  it.each([['unsupported'], ['denied'], ['needs-install']])(
+    'com o lembrete ligado e suporte perdido (%s) ainda dá para desligar',
+    async (state) => {
+      push.pushSupport.mockReturnValue(state)
+      const ctx = await viewOn()
+      const toggle = await screen.findByLabelText(r.toggle)
+      await waitFor(() => expect(toggle).toBeChecked())
+      expect(toggle).toBeEnabled()
+      await userEvent.setup().click(toggle)
+      await waitFor(async () => expect((await getSettings(ctx)).reminderAt).toBeNull())
+    },
+  )
+
+  it('ligado e sem sessão ainda dá para desligar', async () => {
+    const ctx = await viewOn({
+      ...signedInSession,
+      status: 'signed-out',
+      user: null,
+    } as typeof signedInSession)
+    const toggle = await screen.findByLabelText(r.toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(toggle).toBeEnabled()
+    await userEvent.setup().click(toggle)
+    await waitFor(async () => expect((await getSettings(ctx)).reminderAt).toBeNull())
+  })
+
+  it('ligado sem assinatura neste aparelho mostra o aviso e ativa sem mudar o horário', async () => {
+    push.hasLocalSubscription.mockResolvedValue(false)
+    const ctx = await viewOn()
+    expect(await screen.findByText(r.notOnDevice)).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: r.activateHere }))
+    expect(push.enablePush).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByText(r.notOnDevice)).not.toBeInTheDocument())
+    expect((await getSettings(ctx)).reminderAt).toBe('07:30')
+  })
+
+  it('com assinatura neste aparelho, ou desligado, não mostra o aviso', async () => {
+    await viewOn()
+    const toggle = await screen.findByLabelText(r.toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(screen.queryByText(r.notOnDevice)).not.toBeInTheDocument()
   })
 })

@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../strings/pt-BR'
-import { disablePush, enablePush, type PushEnv, PushError, pushSupport } from './push-client'
+import {
+  disablePush,
+  enablePush,
+  hasLocalSubscription,
+  type PushEnv,
+  PushError,
+  pushSupport,
+} from './push-client'
 
 const baseEnv: PushEnv = {
   serviceWorker: true,
@@ -140,5 +147,81 @@ describe('disablePush', () => {
     const m = setup({ existing: null })
     await expect(disablePush()).resolves.toBeUndefined()
     expect(m.fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+function existingSub(key: number[]) {
+  return {
+    endpoint: 'https://push.example/old',
+    options: { applicationServerKey: new Uint8Array(key).buffer },
+    toJSON: () => ({ endpoint: 'https://push.example/old', keys: { p256dh: 'P0', auth: 'A0' } }),
+    unsubscribe: vi.fn(async () => true),
+  }
+}
+
+describe('assinatura existente', () => {
+  it('reaproveita a assinatura com a mesma chave, sem assinar de novo', async () => {
+    const existing = existingSub([1, 2, 3])
+    const m = setup({ existing })
+    await enablePush()
+    expect(m.subscribe).not.toHaveBeenCalled()
+    const init = m.fetchMock.mock.calls[1]?.[1] as RequestInit
+    expect(JSON.parse(init.body as string).endpoint).toBe('https://push.example/old')
+  })
+
+  it('chave diferente: cancela a antiga e assina de novo', async () => {
+    const existing = existingSub([9, 9, 9])
+    const m = setup({ existing })
+    await enablePush()
+    expect(existing.unsubscribe).toHaveBeenCalled()
+    expect(m.subscribe).toHaveBeenCalledTimes(1)
+  })
+
+  it('falha no POST não cancela uma assinatura que já existia', async () => {
+    const existing = existingSub([1, 2, 3])
+    const m = setup({ existing })
+    m.fetchMock.mockImplementation(async (url: string) =>
+      url === '/api/push/vapid-key'
+        ? new Response(JSON.stringify({ publicKey: 'AQID' }), { status: 200 })
+        : new Response('x', { status: 500 }),
+    )
+    await expect(enablePush()).rejects.toThrow(t.settings.reminder.failed)
+    expect(existing.unsubscribe).not.toHaveBeenCalled()
+  })
+})
+
+describe('service worker ausente', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  function hang() {
+    const m = setup()
+    vi.stubGlobal('navigator', { serviceWorker: { ready: new Promise(() => {}) } })
+    return m
+  }
+
+  it('enablePush expira com mensagem em pt-BR', async () => {
+    hang()
+    const p = enablePush()
+    const assertion = expect(p).rejects.toThrow(t.settings.reminder.noWorker)
+    await vi.advanceTimersByTimeAsync(5001)
+    await assertion
+  })
+
+  it('disablePush expira em silêncio e hasLocalSubscription dá false', async () => {
+    const m = hang()
+    const p = Promise.all([disablePush(), hasLocalSubscription()])
+    await vi.advanceTimersByTimeAsync(5001)
+    expect(await p).toEqual([undefined, false])
+    expect(m.fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('hasLocalSubscription', () => {
+  it('reflete a existência da assinatura', async () => {
+    setup({ existing: existingSub([1]) })
+    expect(await hasLocalSubscription()).toBe(true)
+    setup({ existing: null })
+    expect(await hasLocalSubscription()).toBe(false)
   })
 })

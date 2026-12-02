@@ -1,10 +1,17 @@
 import { getSettings, saveSettings } from '@kioku/data'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useSession } from '../../auth/session'
 import { ctx, useLiveData } from '../../data/app-data'
 import { messageOf } from '../../data/messages'
 import { t } from '../../strings/pt-BR'
-import { disablePush, enablePush, PushError, pushSupport } from './push-client'
+import { Button } from '../../ui/button'
+import {
+  disablePush,
+  enablePush,
+  hasLocalSubscription,
+  PushError,
+  pushSupport,
+} from './push-client'
 
 const DEFAULT_TIME = '20:00'
 
@@ -24,7 +31,36 @@ export function ReminderSection() {
   const on = settings?.reminderAt != null
   const time = settings?.reminderAt ?? draftTime ?? DEFAULT_TIME
   const blocked = support !== 'ready' || !user
-  const disabled = blocked || busy || !settings
+  // Desligar é sempre possível; só ligar depende do suporte e da conta.
+  const disabled = busy || !settings || (!on && blocked)
+  const [localSub, setLocalSub] = useState<boolean | undefined>()
+
+  useEffect(() => {
+    if (!on || blocked) {
+      setLocalSub(undefined)
+      return
+    }
+    let alive = true
+    void hasLocalSubscription().then((has) => {
+      if (alive) setLocalSub(has)
+    })
+    return () => {
+      alive = false
+    }
+  }, [on, blocked])
+
+  async function activateHere() {
+    setError(undefined)
+    setBusy(true)
+    try {
+      await enablePush()
+      setLocalSub(true)
+    } catch (e) {
+      setError(e instanceof PushError ? e.message : messageOf(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function toggle(next: boolean) {
     setError(undefined)
@@ -84,6 +120,14 @@ export function ReminderSection() {
         />
         {r.toggle}
       </label>
+      {on && localSub === false ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-ink-muted">{r.notOnDevice}</p>
+          <Button onClick={() => void activateHere()} disabled={busy}>
+            {r.activateHere}
+          </Button>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-1">
         <label htmlFor={timeId} className="text-sm text-ink-muted">
           {r.time}

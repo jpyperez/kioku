@@ -75,9 +75,49 @@ async function call(url: string, method: string, body?: unknown): Promise<Respon
   return res
 }
 
+const REGISTRATION_TIMEOUT_MS = 5000
+
+/** Registro do service worker com espera limitada: `ready` nunca resolve sem SW registrado. */
+async function registration(): Promise<ServiceWorkerRegistration> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new PushError(t.settings.reminder.noWorker)),
+          REGISTRATION_TIMEOUT_MS,
+        )
+      }),
+    ])
+  } catch (e) {
+    throw e instanceof PushError ? e : new PushError(t.settings.reminder.noWorker)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function sameKey(sub: PushSubscription, key: Uint8Array): boolean {
+  const current = sub.options?.applicationServerKey
+  if (!current) return true // não dá para comparar: reaproveita
+  const a = new Uint8Array(current)
+  return a.length === key.length && a.every((b, i) => b === key[i])
+}
+
+/** Este aparelho tem assinatura de push? Nunca lança nem trava. */
+export async function hasLocalSubscription(): Promise<boolean> {
+  try {
+    const reg = await registration()
+    return (await reg.pushManager.getSubscription()) !== null
+  } catch {
+    return false
+  }
+}
+
 /**
  * Pede a permissão (deve rodar dentro do gesto do usuário, sem `await` antes), assina o push e
- * registra a assinatura na conta. Se o servidor recusar, desfaz a assinatura local.
+ * registra a assinatura na conta. Reaproveita assinatura existente com a mesma chave; se o
+ * servidor recusar, desfaz só a assinatura criada aqui.
  */
 export async function enablePush(): Promise<void> {
   const permission = await Notification.requestPermission()
@@ -92,13 +132,19 @@ export async function enablePush(): Promise<void> {
   }
   if (typeof publicKey !== 'string') throw new PushError(t.settings.reminder.failed)
 
+  const key = urlBase64ToUint8Array(publicKey)
+  const reg = await registration()
   let sub: PushSubscription
+  let created = false
   try {
-    const reg = await navigator.serviceWorker.ready
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    })
+    const existing = await reg.pushManager.getSubscription()
+    if (existing && sameKey(existing, key)) {
+      sub = existing
+    } else {
+      if (existing) await existing.unsubscribe()
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+      created = true
+    }
   } catch {
     throw new PushError(t.settings.reminder.failed)
   }
@@ -110,15 +156,20 @@ export async function enablePush(): Promise<void> {
       keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth },
     })
   } catch (e) {
-    await sub.unsubscribe().catch(() => {})
+    if (created) await sub.unsubscribe().catch(() => {})
     throw e
   }
 }
 
-/** Remove a assinatura no servidor e no aparelho; sem assinatura, não faz nada. */
+/** Remove a assinatura no servidor e no aparelho; sem registro ou assinatura, não faz nada. */
 export async function disablePush(): Promise<void> {
-  const reg = await navigator.serviceWorker.ready
-  const sub = await reg.pushManager.getSubscription()
+  let sub: PushSubscription | null
+  try {
+    const reg = await registration()
+    sub = await reg.pushManager.getSubscription()
+  } catch {
+    return
+  }
   if (!sub) return
   try {
     await call('/api/push/subscribe', 'DELETE', { endpoint: sub.endpoint })
