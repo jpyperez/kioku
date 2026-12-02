@@ -126,4 +126,53 @@ describe('getProgressSummary', () => {
     expect(statusOf(s, 0)).toBe('met')
     expect(s.current).toBe(3)
   })
+
+  it('retenção e carga prevista', async () => {
+    const { ctx } = await setup()
+    // 25 cartões: 1ª revisão há 5 dias (não conta) e uma 2ª hoje; 5 delas foram "Errei".
+    const rows = Array.from({ length: 25 }, (_, i) => i)
+    await ctx.db.reviewLogs.bulkAdd(
+      rows.flatMap((i) => [
+        {
+          id: `a${i}`,
+          userId: LOCAL_USER_ID,
+          cardId: `c${i}`,
+          rating: 3 as const,
+          reviewedAt: Date.UTC(2026, 0, 15, 12, 0),
+          durationMs: 1000,
+          studyDay: '2026-01-15',
+        },
+        {
+          id: `b${i}`,
+          userId: LOCAL_USER_ID,
+          cardId: `c${i}`,
+          rating: i < 5 ? (1 as const) : (3 as const),
+          reviewedAt: Date.UTC(2026, 0, 20, 12, 0),
+          durationMs: 1000,
+          studyDay: '2026-01-20',
+        },
+      ]),
+    )
+    const base = {
+      memory: {} as never,
+      isNew: false,
+      active: true,
+      noteId: 'n',
+      deckId: 'd',
+      ordinal: 0,
+    }
+    const day = 86_400_000
+    const now = ctx.now()
+    await ctx.db.cardState.bulkAdd([
+      { ...base, id: 'x1', due: now - 3 * day }, // atrasado
+      { ...base, id: 'x2', due: now + 2 * day },
+      { ...base, id: 'x3', due: now + 20 * day },
+      { ...base, id: 'x4', due: now + 60 * day }, // fora dos 30 dias
+      { ...base, id: 'x5', due: now + day, isNew: true }, // novo: não conta
+      { ...base, id: 'x6', due: now + day, active: false }, // inativo: não conta
+    ])
+    const s = await getProgressSummary(ctx)
+    expect(s.retention).toEqual({ rate: 0.8, reviews: 25 })
+    expect(s.upcoming).toEqual({ next7: 2, next30: 3 })
+  })
 })

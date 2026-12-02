@@ -2,11 +2,15 @@ import {
   ACHIEVEMENT_CATALOG,
   type AchievementId,
   addDays,
+  computeRetention,
   computeStreak,
+  countUpcoming,
   evaluateAchievements,
   metDaysFromMarks,
+  type Retention,
   type StudyDay,
   toStudyDay,
+  type Upcoming,
 } from '@kioku/core'
 import type { Ctx } from './ctx'
 import { getSettings } from './settings'
@@ -36,6 +40,10 @@ export interface ProgressSummary {
   /** PROGRESS_WEEKS colunas (semanas, domingo→sábado, a última contém hoje); cada coluna tem 7 células, `null` depois de hoje. */
   weeks: (ProgressDay | null)[][]
   achievements: ProgressAchievement[]
+  /** Últimos 30 dias de estudo. */
+  retention: Retention
+  /** Cartões já agendados (ativos, não novos) que vencem em até 7 e 30 dias. */
+  upcoming: Upcoming
 }
 
 function weekday(studyDay: StudyDay): number {
@@ -74,6 +82,12 @@ export async function getProgressSummary(ctx: Ctx): Promise<ProgressSummary> {
     }),
   )
 
+  const retention = computeRetention(await ctx.db.reviewLogs.toArray(), today)
+  const dueDays = (await ctx.db.cardState.toArray())
+    .filter((r) => r.active && !r.isNew)
+    .map((r) => toStudyDay(r.due, settings.timezone, settings.dayRolloverHour))
+  const upcoming = countUpcoming(dueDays, today)
+
   return {
     studyDay: today,
     current: state.current,
@@ -81,5 +95,7 @@ export async function getProgressSummary(ctx: Ctx): Promise<ProgressSummary> {
     totalReviews,
     weeks,
     achievements,
+    retention,
+    upcoming,
   }
 }
