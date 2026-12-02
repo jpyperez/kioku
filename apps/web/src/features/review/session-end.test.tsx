@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { setCtxForTests } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
@@ -56,6 +56,35 @@ describe('SessionEnd', () => {
     await reviewCard(ctx, card?.id as string, 1, 500)
     view({ reviewed: 0, totalMs: 0, goalMetNow: false }, ctx)
     expect(await screen.findByText(t.today.goalMet)).toBeInTheDocument()
+  })
+
+  async function metCtx() {
+    const ctx = makeTestCtx()
+    const d = await createDeck(ctx, 'X')
+    await createNote(ctx, { deckId: d.id, type: 'basico', front: 'a', back: 'b', tags: [] })
+    await saveSettings(ctx, { dailyGoal: { target: 1, orClearDue: false } })
+    const card = (await ctx.db.cardState.toArray())[0]
+    await reviewCard(ctx, card?.id as string, 1, 500)
+    return ctx
+  }
+
+  it('com goalMetNow e meta gravada: "Continuar" abre a sequência e o segundo "Continuar" volta para Hoje', async () => {
+    view({ reviewed: 1, totalMs: 1000, goalMetNow: true }, await metCtx())
+    fireEvent.click(await screen.findByRole('button', { name: t.streak.continue }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/dia(s)? seguido/)
+    expect(screen.getByRole('link', { name: t.streak.continue })).toHaveAttribute('href', '/')
+  })
+
+  it('sem goalMetNow não há "Continuar": só "Voltar para Hoje"', async () => {
+    view({ reviewed: 1, totalMs: 1000, goalMetNow: false })
+    expect(await screen.findByRole('link', { name: t.review.toToday })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.streak.continue })).toBeNull()
+  })
+
+  it('segunda sessão no mesmo dia (goalMetNow false, meta já cumprida): sem etapa de celebração', async () => {
+    view({ reviewed: 1, totalMs: 1000, goalMetNow: false }, await metCtx())
+    expect(await screen.findByRole('link', { name: t.review.toToday })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.streak.continue })).toBeNull()
   })
 
   it('nenhum texto muda conforme as notas dadas: resumos idênticos geram o mesmo DOM', async () => {

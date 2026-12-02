@@ -60,6 +60,8 @@ export const t = {
     noticeFrozen: (days: number) =>
       days === 1 ? 'Uma proteção salvou sua sequência' : `${days} proteções salvaram sua sequência`,
     noticeBroken: 'Sua sequência recomeça hoje',
+    continue: 'Continuar',
+    unit: (n: number) => (n === 1 ? 'dia seguido' : 'dias seguidos'),
   },
   decks: {
     title: 'Baralhos',
