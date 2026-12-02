@@ -1,5 +1,5 @@
 // Montagem de PRODUÇÃO da API (Vercel, runtime Node): Neon + Better Auth reais, variáveis validadas.
-// É empacotado por `pnpm --filter @kioku/api build` em dist/server.mjs, que api/index.mjs reexporta.
+// É empacotado por `pnpm --filter @kioku/api build` em dist/server.mjs, que apps/api/vercel-entry.mjs reexporta.
 // Nunca importar ./dev: ele tem autenticação falsa.
 import { createApp } from './app'
 import { authPortFor, createAuth } from './auth/auth'
