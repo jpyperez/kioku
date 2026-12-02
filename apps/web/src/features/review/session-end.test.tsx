@@ -71,8 +71,23 @@ describe('SessionEnd', () => {
   it('com goalMetNow e meta gravada: "Continuar" abre a sequência e o segundo "Continuar" volta para Hoje', async () => {
     view({ reviewed: 1, totalMs: 1000, goalMetNow: true }, await metCtx())
     fireEvent.click(await screen.findByRole('button', { name: t.streak.continue }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/dia(s)? seguido/)
+    expect(await screen.findByRole('heading', { name: t.streak.label(1) })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t.streak.continue })).toHaveAttribute('href', '/')
+  })
+
+  it('com goalMetNow o "Continuar" já existe antes de a consulta ao vivo responder', async () => {
+    view({ reviewed: 1, totalMs: 1000, goalMetNow: true }, await metCtx())
+    // primeira pintura: assim que o resumo aparece, sem esperar a consulta ao vivo
+    await screen.findByText(t.review.done)
+    expect(screen.getByRole('button', { name: t.streak.continue })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t.review.toToday })).toBeNull()
+    await act(async () => {})
+  })
+
+  it('virada do dia (goalMetNow sem marca hoje): volta a mostrar "Voltar para Hoje", sem "Continuar"', async () => {
+    view({ reviewed: 1, totalMs: 1000, goalMetNow: true })
+    expect(await screen.findByRole('link', { name: t.review.toToday })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.streak.continue })).toBeNull()
   })
 
   it('sem goalMetNow não há "Continuar": só "Voltar para Hoje"', async () => {

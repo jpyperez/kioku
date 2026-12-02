@@ -25,8 +25,9 @@ export function SessionEnd({
   useEffect(() => trigger(), [])
   // Só a meta do dia (do resumo de hoje ou desta sessão) decide: nada aqui depende da nota dada.
   const goalMet = summary.goalMetNow || today?.goalMet === true
-  const celebrate = summary.goalMetNow && streak?.goalMetToday === true
-  if (step === 'streak' && streak) {
+  // goalMetNow já prova que esta sessão gravou a marca do dia: só a virada do dia (false) a cancela.
+  const celebrate = summary.goalMetNow && streak?.goalMetToday !== false
+  if (step === 'streak' && streak?.goalMetToday) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
         <StreakCelebration before={streak.before} current={streak.current} week={streak.week} />
