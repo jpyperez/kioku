@@ -93,6 +93,8 @@ body,
     /* biome-ignore lint/a11y/useGenericFontNames: a família do sistema vem do próprio atalho; a da UI é reposta logo abaixo. */
     font: -apple-system-body;
     font-family: var(--font-ui-stack), sans-serif;
+    /* O atalho font zera a entrelinha: repor os 1.5 do resto do app. */
+    line-height: 1.5;
   }
 }
 

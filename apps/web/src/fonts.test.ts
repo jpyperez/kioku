@@ -12,7 +12,38 @@ const notoFaces = [...scripts.matchAll(/@font-face\s*\{[^}]*\}/g)]
   .map((m) => m[0])
   .filter((f) => /font-family:\s*"Noto /.test(f))
 
+const eager = new Set<string>(JSON.parse(read('../font-slices.json')).eager)
+function eagerCovers(family: string, cp: number): boolean {
+  for (const m of scripts.matchAll(/@font-face\s*\{[^}]*\}/g)) {
+    const face = m[0]
+    if (!face.includes(`"${family}"`)) continue
+    const file = /files\/([^)]+)\)/.exec(face)?.[1] ?? ''
+    if (!eager.has(file)) continue
+    const range = /unicode-range:\s*([^;]+);/.exec(face)?.[1] ?? ''
+    for (const part of range.split(',')) {
+      const [a, b] = part.trim().replace('U+', '').split('-')
+      const lo = Number.parseInt(a ?? '0', 16)
+      const hi = b ? Number.parseInt(b, 16) : lo
+      if (cp >= lo && cp <= hi) return true
+    }
+  }
+  return false
+}
+
 describe('fontes de escrita', () => {
+  it('todo hiragana e katakana está numa fatia pré-cacheada (funciona offline)', () => {
+    const missing: string[] = []
+    for (const [a, b] of [
+      [0x3041, 0x3096],
+      [0x30a1, 0x30fa],
+    ] as const) {
+      for (let cp = a; cp <= b; cp++) {
+        if (!eagerCovers('Noto Sans JP Variable', cp)) missing.push(String.fromCodePoint(cp))
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
   it('fonts.css importa o CSS gerado das fontes de escrita', () => {
     expect(fonts).toContain('./fonts-scripts.css')
   })

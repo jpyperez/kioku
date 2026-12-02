@@ -2,8 +2,13 @@
 
 .rich-text {
   font-family: var(--font-content-stack);
-  line-height: 1.6;
   overflow-wrap: anywhere;
+}
+/* Na camada components, para os utilitários do Tailwind (leading-*) vencerem a entrelinha padrão. */
+@layer components {
+  .rich-text {
+    line-height: 1.6;
+  }
 }
 .rich-text > * + * {
   margin-top: 0.75em;

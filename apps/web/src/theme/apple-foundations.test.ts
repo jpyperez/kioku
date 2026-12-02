@@ -12,6 +12,14 @@ describe('fundamentos de design (index.css)', () => {
     )
   })
 
+  it('o atalho font da raiz não derruba a entrelinha (line-height: 1.5 depois dele)', () => {
+    const block =
+      /@supports\s*\(font:\s*-apple-system-body\)\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
+    expect(block.indexOf('line-height: 1.5')).toBeGreaterThan(
+      block.indexOf('font: -apple-system-body'),
+    )
+  })
+
   it('a barra inferior tem material translúcido', () => {
     expect(css).toMatch(/\.nav-bar\s*\{[^}]*backdrop-filter/)
   })

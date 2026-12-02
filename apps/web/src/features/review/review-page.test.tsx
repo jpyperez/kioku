@@ -149,3 +149,22 @@ describe('ReviewPage · sair', () => {
     expect(exit).toHaveClass('min-h-11', 'min-w-11')
   })
 })
+
+describe('ReviewPage · cartão que transborda', () => {
+  it('centraliza com margem automática num filho, para o topo continuar acessível ao rolar', async () => {
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Coreano')
+    await createNote(ctx, {
+      deckId: deck.id,
+      type: 'basico',
+      front: '사랑해요',
+      back: 'b',
+      tags: [],
+    })
+    renderApp('/revisao', ctx)
+    await screen.findByText('사랑해요')
+    const card = document.querySelector('.review-card') as HTMLElement
+    expect(card).not.toHaveClass('justify-center')
+    expect(card.querySelector(':scope > .my-auto')).not.toBeNull()
+  })
+})

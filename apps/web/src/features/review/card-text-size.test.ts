@@ -53,6 +53,16 @@ describe('cardTextSize', () => {
 })
 
 describe('cardTextClass', () => {
+  it('huge: 4 caracteres de 1em cabem numa linha em 320px (22vw por caractere não cabia)', () => {
+    const vw = Number(/(\d+)vw/.exec(cardTextClass('huge'))?.[1])
+    // 4 caracteres + 48px de margem do cartão (15vw a 320px) precisam caber em 100vw
+    expect(vw * 4 + 15).toBeLessThanOrEqual(100)
+  })
+  it('o mínimo em rem nunca passa do limite em vw na menor tela (320px, base 16px)', () => {
+    const m = /clamp\(([\d.]+)rem,(\d+)vw/.exec(cardTextClass('huge'))
+    expect(Number(m?.[1]) * 16).toBeLessThanOrEqual((Number(m?.[2]) * 320) / 100)
+  })
+
   it('base não acrescenta classe', () => {
     expect(cardTextClass('base')).toBe('')
   })

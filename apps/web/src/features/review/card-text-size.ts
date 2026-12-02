@@ -34,7 +34,7 @@ export function cardTextSize(source: string): CardTextSize {
 }
 
 const CLASSES: Record<CardTextSize, string> = {
-  huge: 'text-center leading-tight text-[clamp(3.5rem,22vw,6rem)]',
+  huge: 'text-center leading-tight text-[clamp(2.5rem,19vw,6rem)]',
   large: 'text-center leading-tight text-[clamp(2rem,12vw,3rem)]',
   medium: 'text-center text-[clamp(1.5rem,8vw,2rem)]',
   base: '',

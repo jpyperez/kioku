@@ -1,5 +1,11 @@
 {
   "eager": [
+    "noto-sans-jp-54-wght-normal.woff2",
+    "noto-sans-jp-61-wght-normal.woff2",
+    "noto-sans-jp-79-wght-normal.woff2",
+    "noto-sans-jp-106-wght-normal.woff2",
+    "noto-sans-jp-115-wght-normal.woff2",
+    "noto-sans-jp-116-wght-normal.woff2",
     "noto-sans-jp-119-wght-normal.woff2",
     "noto-sans-kr-2-wght-normal.woff2",
     "noto-sans-kr-3-wght-normal.woff2",

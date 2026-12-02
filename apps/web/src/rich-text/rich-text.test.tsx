@@ -76,3 +76,12 @@ describe('RichText', () => {
     spy.mockRestore()
   })
 })
+
+describe('rich-text.css', () => {
+  it('a entrelinha padrão fica numa camada, para os utilitários do Tailwind (leading-*) vencerem', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const css = readFileSync(resolve(__dirname, 'rich-text.css'), 'utf8')
+    expect(css).toMatch(/@layer\s+components\s*\{\s*\.rich-text\s*\{[^}]*line-height:\s*1\.6/)
+  })
+})

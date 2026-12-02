@@ -12,14 +12,14 @@ const FAMILIES = [
     pkg: '@fontsource-variable/noto-sans-jp',
     family: 'Noto Sans JP Variable',
     base: 'noto-sans-jp',
-    // CJK symbols/punctuation, hiragana, katakana
+    // hiragana e katakana inteiros: qualquer fatia com ao menos um kana é pré-cacheada
     wanted: [
-      [0x3000, 0x303f],
       [0x3041, 0x3096],
-      [0x309b, 0x309f],
-      [0x30a0, 0x30ff],
+      [0x309d, 0x309f],
+      [0x30a1, 0x30fa],
+      [0x30fc, 0x30ff],
     ],
-    minHit: 100,
+    minHit: 1,
   },
   {
     pkg: '@fontsource-variable/noto-sans-kr',

@@ -102,22 +102,25 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
           <div
             aria-live="polite"
             key={state.card.cardId}
-            className="review-card flex flex-1 flex-col justify-center gap-4 overflow-y-auto p-6 text-xl"
+            className="review-card flex flex-1 flex-col overflow-y-auto p-6 text-xl"
           >
-            <span className="sr-only">{t.review.cardAnnounce(state.index + 1, state.total)}</span>
-            <RichText
-              source={state.card.front}
-              className={`${cardTextClass(cardTextSize(state.card.front))} ${state.status === 'answered' ? 'opacity-60' : ''}`.trim()}
-            />
-            {state.status === 'answered' ? (
-              <>
-                <hr className="border-line" />
-                <RichText
-                  source={state.card.back}
-                  className={cardTextClass(cardTextSize(state.card.back))}
-                />
-              </>
-            ) : null}
+            {/* my-auto centraliza e, se o conteúdo transbordar, o topo continua acessível ao rolar. */}
+            <div className="my-auto flex flex-col gap-4">
+              <span className="sr-only">{t.review.cardAnnounce(state.index + 1, state.total)}</span>
+              <RichText
+                source={state.card.front}
+                className={`${cardTextClass(cardTextSize(state.card.front))} ${state.status === 'answered' ? 'opacity-60' : ''}`.trim()}
+              />
+              {state.status === 'answered' ? (
+                <>
+                  <hr className="border-line" />
+                  <RichText
+                    source={state.card.back}
+                    className={cardTextClass(cardTextSize(state.card.back))}
+                  />
+                </>
+              ) : null}
+            </div>
           </div>
           <div className="p-4 pb-[max(env(safe-area-inset-bottom),12px)]">
             {state.status === 'asking' ? (
