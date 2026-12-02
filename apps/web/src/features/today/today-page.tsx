@@ -72,48 +72,47 @@ export function TodayPage() {
               return (
                 <li
                   key={d.deckId}
-                  className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface-raised p-4"
+                  className="flex flex-col gap-3 rounded-card border border-line bg-surface-raised p-4"
                 >
-                  <div className="min-w-0">
-                    <h2 className="truncate font-content text-lg">{d.name}</h2>
-                    {d.total > 0 ? (
-                      <>
-                        {/* Decorativa: os mesmos números estão no texto logo abaixo. */}
-                        <div
-                          aria-hidden
-                          className="my-1.5 flex h-1.5 overflow-hidden rounded-full bg-line/40"
-                        >
-                          <div
-                            className="h-full bg-accent"
-                            style={{ width: `${(d.learned / d.total) * 100}%` }}
-                          />
-                          <div
-                            className="h-full bg-accent/40"
-                            style={{ width: `${(d.learning / d.total) * 100}%` }}
-                          />
-                        </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="truncate font-content text-lg">{d.name}</h2>
+                      {d.total > 0 ? (
                         <p className="text-sm text-ink-muted">
                           {t.today.learnedOf(d.learned, d.total)}
                         </p>
-                      </>
-                    ) : null}
-                    <p className="text-sm text-ink-muted">
-                      {available ? t.today.deckCounts(d.due, news) : t.today.nothingToStudy}
-                    </p>
+                      ) : null}
+                      <p className="text-sm text-ink-muted">
+                        {available ? t.today.deckCounts(d.due, news) : t.today.nothingToStudy}
+                      </p>
+                    </div>
+                    {available ? (
+                      <Link
+                        to="/revisao"
+                        search={{ deck: d.deckId }}
+                        className={buttonClass('primary')}
+                      >
+                        {t.decks.study}
+                      </Link>
+                    ) : (
+                      <Button variant="primary" disabled>
+                        {t.decks.study}
+                      </Button>
+                    )}
                   </div>
-                  {available ? (
-                    <Link
-                      to="/revisao"
-                      search={{ deck: d.deckId }}
-                      className={buttonClass('primary')}
-                    >
-                      {t.decks.study}
-                    </Link>
-                  ) : (
-                    <Button variant="primary" disabled>
-                      {t.decks.study}
-                    </Button>
-                  )}
+                  {d.total > 0 ? (
+                    // Decorativa e na largura toda do cartão: os números estão no texto acima.
+                    <div aria-hidden className="flex h-2.5 overflow-hidden rounded-full bg-line/40">
+                      <div
+                        className="h-full bg-accent"
+                        style={{ width: `${(d.learned / d.total) * 100}%` }}
+                      />
+                      <div
+                        className="h-full bg-accent/40"
+                        style={{ width: `${(d.learning / d.total) * 100}%` }}
+                      />
+                    </div>
+                  ) : null}
                 </li>
               )
             })}
