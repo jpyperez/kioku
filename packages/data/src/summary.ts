@@ -1,4 +1,4 @@
-import { countReviews, type DailyGoal, type StudyDay, toStudyDay } from '@kioku/core'
+import { cardStage, countReviews, type DailyGoal, type StudyDay, toStudyDay } from '@kioku/core'
 import type { Ctx } from './ctx'
 import { newBudgetLeft } from './queue'
 import { getSettings } from './settings'
@@ -9,6 +9,12 @@ export interface DeckCounts {
   due: number
   /** Novos ativos do baralho, sem aplicar o orçamento diário. */
   newCards: number
+  /** Cartões ativos do baralho (novos + em aprendizado + aprendidos). */
+  total: number
+  /** Em aprendizado: já estudados, mas ainda nos passos iniciais ou reaprendendo após um erro. */
+  learning: number
+  /** Aprendidos: já em revisão espaçada. */
+  learned: number
 }
 
 export interface TodaySummary {
@@ -43,6 +49,9 @@ export async function getDeckCounts(ctx: Ctx): Promise<DeckCounts[]> {
       name: d.name,
       due: mine.filter((r) => !r.isNew && r.due <= now).length,
       newCards: mine.filter((r) => r.isNew).length,
+      total: mine.length,
+      learning: mine.filter((r) => !r.isNew && cardStage(r.memory) === 'learning').length,
+      learned: mine.filter((r) => !r.isNew && cardStage(r.memory) === 'learned').length,
     }
   })
 }

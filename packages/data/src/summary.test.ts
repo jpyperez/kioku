@@ -26,7 +26,9 @@ describe('getDeckCounts', () => {
   it('baralho vazio tem due 0 e newCards 0', async () => {
     const { ctx } = await setup()
     const d = await createDeck(ctx, 'Vazio')
-    expect(await getDeckCounts(ctx)).toEqual([{ deckId: d.id, name: 'Vazio', due: 0, newCards: 0 }])
+    expect(await getDeckCounts(ctx)).toEqual([
+      { deckId: d.id, name: 'Vazio', due: 0, newCards: 0, total: 0, learning: 0, learned: 0 },
+    ])
   })
 
   it('conta vencidos e novos por baralho', async () => {
@@ -43,9 +45,24 @@ describe('getDeckCounts', () => {
     ctx.advance(24 * 3600 * 1000)
     const counts = await getDeckCounts(ctx)
     expect(counts).toEqual([
-      { deckId: a.id, name: 'A', due: 2, newCards: 1 },
-      { deckId: b.id, name: 'B', due: 0, newCards: 2 },
+      { deckId: a.id, name: 'A', due: 2, newCards: 1, total: 3, learning: 2, learned: 0 },
+      { deckId: b.id, name: 'B', due: 0, newCards: 2, total: 2, learning: 0, learned: 0 },
     ])
+  })
+
+  it('separa novos, em aprendizado e aprendidos (cartão que saiu dos passos iniciais)', async () => {
+    const { ctx, add } = await setup()
+    const a = await createDeck(ctx, 'A')
+    const n1 = await add(a.id)
+    const n2 = await add(a.id)
+    await add(a.id)
+    // n1: Bom duas vezes, com intervalo, chega à revisão espaçada; n2: só um Bom, segue aprendendo
+    await reviewCard(ctx, `${n1.id}:0`, 3, 1000)
+    await reviewCard(ctx, `${n2.id}:0`, 3, 1000)
+    ctx.advance(11 * 60 * 1000)
+    await reviewCard(ctx, `${n1.id}:0`, 3, 1000)
+    const [row] = await getDeckCounts(ctx)
+    expect(row).toMatchObject({ total: 3, newCards: 1, learning: 1, learned: 1 })
   })
 
   it('baralho apagado não aparece', async () => {

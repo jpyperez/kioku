@@ -29,6 +29,17 @@ export function isDue(mem: CardMemory, now: number): boolean {
   return mem.state !== State.New && mem.due.getTime() <= now
 }
 
+export type CardStage = 'new' | 'learning' | 'learned'
+
+/**
+ * Onde o cartão está na jornada: `new` (nunca estudado), `learning` (passos iniciais ou de
+ * reaprendizado depois de um erro) ou `learned` (já em revisão espaçada).
+ */
+export function cardStage(mem: CardMemory): CardStage {
+  if (mem.state === State.New) return 'new'
+  return mem.state === State.Review ? 'learned' : 'learning'
+}
+
 export function newCardMemory(createdAt: number): CardMemory {
   return createEmptyCard(new Date(createdAt))
 }

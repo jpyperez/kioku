@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import {
+  cardStage,
   createScheduler,
   isDue,
   newCardMemory,
@@ -49,4 +50,12 @@ test('isDue: cartão novo nunca vence; estudado vence quando due <= agora', () =
   const mem = rebuildCardMemory(s, t0, logs.slice(0, 3))
   expect(isDue(mem, mem.due.getTime() - 1)).toBe(false)
   expect(isDue(mem, mem.due.getTime())).toBe(true)
+})
+
+test('cardStage: novo, aprendendo (inclui reaprendizado) e aprendido', () => {
+  expect(cardStage(newCardMemory(t0))).toBe('new')
+  expect(cardStage(rebuildCardMemory(s, t0, logs.slice(0, 1)))).toBe('learning')
+  expect(cardStage(rebuildCardMemory(s, t0, logs.slice(0, 3)))).toBe('learned')
+  // errar um cartão já aprendido manda de volta para o reaprendizado
+  expect(cardStage(rebuildCardMemory(s, t0, logs))).toBe('learning')
 })
