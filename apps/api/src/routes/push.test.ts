@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createTestApp } from '../../test/harness'
-import { pushSubscriptions } from '../db/schema'
+import { pushSubscriptions, settings } from '../db/schema'
 import type { PushConfig } from '../push/config'
 
 const config: PushConfig = {
@@ -95,5 +95,70 @@ describe('rotas de push', () => {
       (await u.fetch('/api/push/subscribe', json('DELETE', { endpoint: 'https://x.test/a' })))
         .status,
     ).toBe(503)
+  })
+
+  describe('run (agendador)', () => {
+    const auth = (secret: string) => ({ headers: { authorization: `Bearer ${secret}` } })
+
+    it('sem Authorization → 401 e não envia', async () => {
+      const send = vi.fn(async () => 'ok' as const)
+      const { app } = await createTestApp({ push: { ...push, send } })
+      const res = await app.request('/api/push/run')
+      expect(res.status).toBe(401)
+      expect(await res.json()).toEqual({ error: 'unauthorized' })
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('com segredo errado (inclusive de tamanho diferente) → 401', async () => {
+      const send = vi.fn(async () => 'ok' as const)
+      const { app } = await createTestApp({ push: { ...push, send } })
+      expect((await app.request('/api/push/run', auth('errado'))).status).toBe(401)
+      expect((await app.request('/api/push/run', auth('segredo-cro0'))).status).toBe(401)
+      expect(
+        (await app.request('/api/push/run', { headers: { authorization: 'Basic segredo-cron' } }))
+          .status,
+      ).toBe(401)
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('com segredo certo executa e devolve contagens (GET e POST)', async () => {
+      const { app, db } = await createTestApp({
+        push: { ...push, now: () => Date.UTC(2026, 11, 2, 12) },
+      })
+      await db.insert(settings).values({
+        userId: 'u1',
+        seq: 1,
+        timezone: 'UTC',
+        dayRolloverHour: 0,
+        dailyGoal: { target: 20, orClearDue: true },
+        targetRetention: 0.9,
+        newPerDay: 10,
+        fsrsParams: null,
+        reminderAt: '12:00',
+        updatedAt: 1,
+      })
+      await db.insert(pushSubscriptions).values({
+        id: 's1',
+        userId: 'u1',
+        endpoint: 'https://push.example.test/abc',
+        p256dh: 'p',
+        auth: 'a',
+        createdAt: 1,
+        lastSentStudyDay: null,
+      })
+      const res = await app.request('/api/push/run', auth('segredo-cron'))
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ sent: 1, removed: 0, skipped: 0 })
+      const post = await app.request('/api/push/run', { method: 'POST', ...auth('segredo-cron') })
+      expect(post.status).toBe(200)
+      expect(await post.json()).toEqual({ sent: 0, removed: 0, skipped: 1 })
+    })
+
+    it('sem push configurado → 503', async () => {
+      const { app } = await createTestApp()
+      const res = await app.request('/api/push/run', auth('segredo-cron'))
+      expect(res.status).toBe(503)
+      expect(await res.json()).toEqual({ error: 'push_not_configured' })
+    })
   })
 })

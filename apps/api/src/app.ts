@@ -6,7 +6,7 @@ import type { PushConfig } from './push/config'
 import type { PushSender } from './push/types'
 import { requireJson } from './require-json'
 import { inviteAcceptRoute, inviteAdminRoutes } from './routes/invites'
-import { pushPublicRoute, pushSubscribeRoutes } from './routes/push'
+import { pushPublicRoute, pushRunRoute, pushSubscribeRoutes } from './routes/push'
 import { applySync } from './sync/handler'
 import { syncRequestSchema } from './sync/schemas'
 
@@ -57,6 +57,7 @@ export function createApp(deps: AppDeps): Hono {
   if (authHandler) api.on(['GET', 'POST'], '/auth/*', (c) => authHandler(c.req.raw))
   api.route('/', inviteAcceptRoute(deps.db))
   api.route('/', pushPublicRoute(deps.push?.config))
+  api.route('/', pushRunRoute(deps.db, deps.push))
 
   const protectedApi = new Hono<Env>()
   protectedApi.use('*', async (c, next) => {

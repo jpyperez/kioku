@@ -29,6 +29,13 @@
       ]
     }
   },
+  "schedules": {
+    "push-reminders": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/push/run",
+      "requestMethod": "GET"
+    }
+  },
   "rewrites": [
     { "source": "/api/:path*", "destination": { "service": "api" } },
     { "source": "/(.*)", "destination": { "service": "web" } }

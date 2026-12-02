@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
@@ -6,7 +6,10 @@ import { z } from 'zod'
 import type { AuthUser } from '../app'
 import type { Db } from '../db/client'
 import { pushSubscriptions } from '../db/schema'
+import { errorTag } from '../log'
 import type { PushConfig } from '../push/config'
+import { runReminders } from '../push/run-reminders'
+import type { PushSender } from '../push/types'
 import { requireJson } from '../require-json'
 
 type UserEnv = { Variables: { user: AuthUser } }
@@ -74,6 +77,41 @@ export function pushSubscribeRoutes(db: Db, enabled: boolean, now: () => number)
         ),
       )
     return c.body(null, 204)
+  })
+  return app
+}
+
+const sha256 = (v: string): Buffer => createHash('sha256').update(v).digest()
+
+/** Compara em tempo constante; o hash iguala os tamanhos para `timingSafeEqual` não lançar. */
+const bearerMatches = (header: string | undefined, secret: string): boolean => {
+  const match = /^Bearer (.+)$/.exec(header ?? '')
+  return match?.[1] !== undefined && timingSafeEqual(sha256(match[1]), sha256(secret))
+}
+
+/**
+ * Agendador (Vercel Schedule): fora do grupo protegido, autenticado só pelo segredo em
+ * `Authorization: Bearer`. Sem segredo válido nada toca o banco.
+ */
+export function pushRunRoute(
+  db: Db,
+  push: { config: PushConfig; send: PushSender; now?: () => number } | undefined,
+): Hono {
+  const app = new Hono()
+  if (!push) {
+    app.on(['GET', 'POST'], '/push/run', notConfigured)
+    return app
+  }
+  app.on(['GET', 'POST'], '/push/run', async (c) => {
+    if (!bearerMatches(c.req.header('authorization'), push.config.cronSecret)) {
+      return c.json({ error: 'unauthorized' }, 401)
+    }
+    try {
+      return c.json(await runReminders(db, (push.now ?? Date.now)(), push.send))
+    } catch (err) {
+      console.error('push run failed', errorTag(err))
+      return c.json({ error: 'server' }, 500)
+    }
   })
   return app
 }

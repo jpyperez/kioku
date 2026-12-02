@@ -202,7 +202,8 @@ Responsável por — e coberto por testes antes do código:
 
 ## 10. Notificações push (Q42)
 - Web Push padrão com chaves **VAPID** (sem Firebase).
-- **Vercel Cron de hora em hora**: seleciona usuários cujo horário de lembrete (no fuso deles) caiu nesta hora e que não cumpriram a meta; envia push; remove assinaturas expiradas (404/410).
+- **Vercel Schedule a cada 15 min** (`*/15 * * * *` → `GET /api/push/run`, autenticado por `CRON_SECRET`): seleciona usuários cujo horário de lembrete (no fuso deles) caiu nesta hora e que não cumpriram a meta; envia push; remove assinaturas expiradas (404/410). A deduplicação por dia de estudo é `lastSentStudyDay` na assinatura.
+- **Por que Schedule e não Cron:** no plano Hobby os Cron Jobs legados só rodam uma vez por dia, e o lembrete precisa de granularidade fina (cada usuário escolhe a hora). Os Schedules aceitam no mínimo 15 min e a cota é de 5.000 execuções/mês; a cada 15 min são ≈ 2.900/mês (96 × 30), dentro do limite.
 - O servidor sabe se a meta foi cumprida verificando se existe `DayMark` do dia (não precisa de FSRS no servidor). Depende de o `DayMark` estar sincronizado; se o aparelho estiver offline, pode haver lembrete "falso positivo" (aceitável).
 
 ## 11. Infraestrutura e deploy (Q37, Q40)
