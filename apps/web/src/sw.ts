@@ -9,7 +9,8 @@ import {
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 
 const DEFAULT_TITLE = 'Kioku'
-const DEFAULT_BODY = 'Você tem cartões para revisar hoje.'
+// Igual ao texto enviado por apps/api/src/push/run-reminders.ts (o sw não importa o core para não empacotá-lo inteiro).
+const DEFAULT_BODY = 'Hora de estudar — sua meta de hoje ainda está aberta.'
 
 /** Devolve `url` como caminho+query+hash se for da mesma origem; senão `/`. */
 function sameOriginPath(url: string | undefined, origin: string): string {

@@ -17,7 +17,7 @@ describe('pushNotification', () => {
     for (const bad of [undefined, null, 'x', 42, {}, { title: 3 }]) {
       const { title, options } = pushNotification(bad)
       expect(title).toBe('Kioku')
-      expect(options.body).toBe('Você tem cartões para revisar hoje.')
+      expect(options.body).toBe('Hora de estudar — sua meta de hoje ainda está aberta.')
       expect(options.data).toEqual({ url: '/' })
     }
   })
