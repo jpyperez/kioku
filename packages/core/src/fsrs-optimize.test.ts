@@ -6,6 +6,7 @@ import {
   isEligibleForOptimization,
   validateFsrs6Params,
 } from './fsrs-optimize'
+import { defaultFsrs6Params } from './scheduler'
 import type { Rating, StudyDay } from './types'
 
 let n = 0
@@ -66,6 +67,12 @@ describe('validateFsrs6Params', () => {
     expect(validateFsrs6Params([...ok.slice(1), Number.POSITIVE_INFINITY])).toBe(false)
     expect(validateFsrs6Params(null)).toBe(false)
     expect(validateFsrs6Params('x')).toBe(false)
+  })
+})
+
+describe('defaultFsrs6Params', () => {
+  it('é um conjunto válido de 21 pesos', () => {
+    expect(validateFsrs6Params(defaultFsrs6Params())).toBe(true)
   })
 })
 

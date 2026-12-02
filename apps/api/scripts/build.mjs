@@ -14,7 +14,13 @@ const result = await build({
   metafile: true,
   logLevel: 'warning',
   // Opcionais do `ws` (aceleração nativa), carregados com try/catch.
-  external: ['bufferutil', 'utf-8-validate'],
+  external: [
+    'bufferutil',
+    'utf-8-validate',
+    // Binário nativo do otimizador FSRS: carregado em tempo de execução, nunca empacotado.
+    '@open-spaced-repetition/binding',
+    '@open-spaced-repetition/binding-*',
+  ],
   // Dependências CommonJS empacotadas em ESM ainda chamam `require` para módulos do Node.
   banner: {
     js: "import { createRequire as __kiokuCreateRequire } from 'node:module'; const require = __kiokuCreateRequire(import.meta.url);",

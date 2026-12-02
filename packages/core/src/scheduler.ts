@@ -25,6 +25,11 @@ export function createScheduler(opts: {
   )
 }
 
+/** Pesos padrão do FSRS-6 (21 valores) da biblioteca de agendamento. */
+export function defaultFsrs6Params(): number[] {
+  return [...generatorParameters().w]
+}
+
 export function isDue(mem: CardMemory, now: number): boolean {
   return mem.state !== State.New && mem.due.getTime() <= now
 }
