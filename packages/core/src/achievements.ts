@@ -11,7 +11,7 @@ export interface AchievementInput {
   totalReviews: number
 }
 
-const ACHIEVEMENTS: readonly {
+export const ACHIEVEMENT_CATALOG: readonly {
   id: AchievementId
   kind: 'streak' | 'reviews'
   threshold: number
@@ -26,7 +26,7 @@ const ACHIEVEMENTS: readonly {
 
 /** Conquistas desbloqueadas (limiares inclusivos), em ordem fixa. */
 export function evaluateAchievements(input: AchievementInput): AchievementId[] {
-  return ACHIEVEMENTS.filter(({ kind, threshold }) =>
+  return ACHIEVEMENT_CATALOG.filter(({ kind, threshold }) =>
     kind === 'streak' ? input.longestStreak >= threshold : input.totalReviews >= threshold,
   ).map(({ id }) => id)
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { evaluateAchievements } from './achievements'
+import { ACHIEVEMENT_CATALOG, evaluateAchievements } from './achievements'
 
 test('nada no início', () =>
   expect(evaluateAchievements({ longestStreak: 6, totalReviews: 999 })).toEqual([]))
@@ -20,3 +20,15 @@ test('todas no topo', () =>
     'reviews-1000',
     'reviews-10000',
   ]))
+
+test('catálogo exportado com ids e limiares em ordem fixa', () => {
+  expect(ACHIEVEMENT_CATALOG.map((a) => a.id)).toEqual([
+    'streak-7',
+    'streak-30',
+    'streak-100',
+    'streak-365',
+    'reviews-1000',
+    'reviews-10000',
+  ])
+  expect(ACHIEVEMENT_CATALOG.map((a) => a.threshold)).toEqual([7, 30, 100, 365, 1000, 10_000])
+})

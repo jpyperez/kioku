@@ -1,0 +1,85 @@
+import {
+  ACHIEVEMENT_CATALOG,
+  type AchievementId,
+  addDays,
+  computeStreak,
+  evaluateAchievements,
+  metDaysFromMarks,
+  type StudyDay,
+  toStudyDay,
+} from '@kioku/core'
+import type { Ctx } from './ctx'
+import { getSettings } from './settings'
+import type { WeekDayStatus } from './streak'
+
+export const PROGRESS_WEEKS = 20
+
+export interface ProgressDay {
+  studyDay: StudyDay
+  status: WeekDayStatus
+}
+
+export interface ProgressAchievement {
+  id: AchievementId
+  kind: 'streak' | 'reviews'
+  threshold: number
+  /** maior sequência (kind streak) ou total de revisões (kind reviews) */
+  value: number
+  unlocked: boolean
+}
+
+export interface ProgressSummary {
+  studyDay: StudyDay
+  current: number
+  longest: number
+  totalReviews: number
+  /** PROGRESS_WEEKS colunas (semanas, domingo→sábado, a última contém hoje); cada coluna tem 7 células, `null` depois de hoje. */
+  weeks: (ProgressDay | null)[][]
+  achievements: ProgressAchievement[]
+}
+
+function weekday(studyDay: StudyDay): number {
+  const y = Number(studyDay.slice(0, 4))
+  const m = Number(studyDay.slice(5, 7))
+  const d = Number(studyDay.slice(8, 10))
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+export async function getProgressSummary(ctx: Ctx): Promise<ProgressSummary> {
+  const settings = await getSettings(ctx)
+  const today = toStudyDay(ctx.now(), settings.timezone, settings.dayRolloverHour)
+  const met = metDaysFromMarks(await ctx.db.dayMarks.toArray())
+  const state = computeStreak(met, today)
+  const totalReviews = await ctx.db.reviewLogs.count()
+
+  const start = addDays(addDays(today, -weekday(today)), -(PROGRESS_WEEKS - 1) * 7)
+  const weeks = Array.from({ length: PROGRESS_WEEKS }, (_, w) =>
+    Array.from({ length: 7 }, (_, i): ProgressDay | null => {
+      const studyDay = addDays(start, w * 7 + i)
+      if (studyDay > today) return null
+      const status: WeekDayStatus =
+        state.days.get(studyDay) ?? (studyDay === today ? 'pending' : 'none')
+      return { studyDay, status }
+    }),
+  )
+
+  const unlocked = new Set(evaluateAchievements({ longestStreak: state.longest, totalReviews }))
+  const achievements = ACHIEVEMENT_CATALOG.map(
+    ({ id, kind, threshold }): ProgressAchievement => ({
+      id,
+      kind,
+      threshold,
+      value: kind === 'streak' ? state.longest : totalReviews,
+      unlocked: unlocked.has(id),
+    }),
+  )
+
+  return {
+    studyDay: today,
+    current: state.current,
+    longest: state.longest,
+    totalReviews,
+    weeks,
+    achievements,
+  }
+}
