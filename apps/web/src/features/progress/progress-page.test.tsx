@@ -1,6 +1,7 @@
 import { addDays, type StudyDay } from '@kioku/core'
 import { LOCAL_USER_ID, saveSettings } from '@kioku/data'
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { t } from '../../strings/pt-BR'
 import { renderApp } from '../../test-render'
@@ -99,5 +100,56 @@ describe('ProgressPage', () => {
     renderApp('/progresso', ctx)
     expect(await screen.findByText(t.progress.retention(75))).toBeInTheDocument()
     expect(screen.getByText(t.progress.upcoming(1, 1))).toBeInTheDocument()
+  })
+
+  it('mostra a sequência atual com rótulo acessível', async () => {
+    const ctx = await setup([-3, -2, -1])
+    renderApp('/progresso', ctx)
+    expect(await screen.findByLabelText(t.streak.label(3))).toBeInTheDocument()
+  })
+
+  it('a chama fica apagada até a meta de hoje', async () => {
+    const ctx = await setup([-3, -2, -1])
+    renderApp('/progresso', ctx)
+    const el = await screen.findByLabelText(t.streak.label(3))
+    expect(el).toHaveAttribute('data-lit', 'false')
+  })
+
+  it('a chama fica acesa depois da meta de hoje', async () => {
+    const ctx = await setup([-3, -2, -1, 0])
+    renderApp('/progresso', ctx)
+    const el = await screen.findByLabelText(t.streak.label(4))
+    expect(el).toHaveAttribute('data-lit', 'true')
+  })
+
+  it('mostra as proteções em estoque ao lado da chama', async () => {
+    const ctx = await setup([-7, -6, -5, -4, -3, -2, -1])
+    renderApp('/progresso', ctx)
+    const el = await screen.findByLabelText(t.streak.freezesLabel(1))
+    expect(el).toHaveAttribute('data-empty', 'false')
+    expect(el).toHaveTextContent('1')
+  })
+
+  it('o floco informa em quantos dias de meta vem a próxima proteção (dica e clique)', async () => {
+    const user = userEvent.setup()
+    const ctx = await setup([-3, -2, -1])
+    renderApp('/progresso', ctx)
+    const el = await screen.findByLabelText(t.streak.freezesLabel(0))
+    expect(el).toHaveAttribute('title', t.streak.nextFreeze(4))
+    await user.click(el)
+    expect(await screen.findByText(t.streak.nextFreeze(4))).toBeInTheDocument()
+  })
+
+  it('próxima proteção no singular quando falta 1 dia', async () => {
+    expect(t.streak.nextFreeze(1)).toBe('Falta 1 dia de meta cumprida para a próxima proteção')
+    expect(t.streak.nextFreeze(4)).toBe('Faltam 4 dias de meta cumprida para a próxima proteção')
+  })
+
+  it('sem proteções: mostra 0 em cinza', async () => {
+    const ctx = await setup([-2, -1])
+    renderApp('/progresso', ctx)
+    const el = await screen.findByLabelText(t.streak.freezesLabel(0))
+    expect(el).toHaveAttribute('data-empty', 'true')
+    expect(el).toHaveTextContent('0')
   })
 })

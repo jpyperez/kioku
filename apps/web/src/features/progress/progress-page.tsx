@@ -3,6 +3,7 @@ import { getProgressSummary, type ProgressAchievement, type ProgressDay } from '
 import { useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
 import { formatStudyDay } from '../../ui/format'
+import { StreakBadges } from '../streak/streak-badges'
 
 // O dia de estudo vira na hora de virada (dayRolloverHour): reler de vez em quando.
 const LIVE_CLOCK = { refreshMs: 30_000 }
@@ -82,9 +83,17 @@ export function ProgressPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 p-4">
-      <header>
-        <h1 className="font-content text-2xl font-semibold">{t.progress.title}</h1>
-        <p className="text-ink-muted">{t.progress.summary(data.current, data.longest)}</p>
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-content text-2xl font-semibold">{t.progress.title}</h1>
+          <p className="text-ink-muted">{t.progress.summary(data.current, data.longest)}</p>
+        </div>
+        <StreakBadges
+          current={data.current}
+          goalMetToday={data.goalMetToday}
+          freezes={data.freezes}
+          nextFreezeIn={data.nextFreezeIn}
+        />
       </header>
 
       <section className={`flex flex-col gap-3 p-3 ${cardClass}`}>

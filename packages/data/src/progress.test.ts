@@ -175,4 +175,21 @@ describe('getProgressSummary', () => {
     expect(s.retention).toEqual({ rate: 0.8, reviews: 25 })
     expect(s.upcoming).toEqual({ next7: 2, next30: 3 })
   })
+
+  it('sequência: proteções em estoque, dias até a próxima e meta de hoje', async () => {
+    const empty = await setup()
+    expect(await getProgressSummary(empty.ctx)).toMatchObject({
+      freezes: 0,
+      nextFreezeIn: 7,
+      goalMetToday: false,
+    })
+
+    const week = await setup()
+    await week.meet(week.range(-6, 0)) // 7 dias seguidos, hoje incluído
+    expect(await getProgressSummary(week.ctx)).toMatchObject({
+      freezes: 1,
+      nextFreezeIn: 21,
+      goalMetToday: true,
+    })
+  })
 })

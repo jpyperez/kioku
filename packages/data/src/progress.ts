@@ -36,6 +36,12 @@ export interface ProgressSummary {
   studyDay: StudyDay
   current: number
   longest: number
+  /** Proteções em estoque. */
+  freezes: number
+  /** Dias de meta cumprida que faltam para a próxima proteção. */
+  nextFreezeIn: number
+  /** A meta de hoje já foi cumprida (a chama fica acesa). */
+  goalMetToday: boolean
   totalReviews: number
   /** PROGRESS_WEEKS colunas (semanas, domingo→sábado, a última contém hoje); cada coluna tem 7 células, `null` depois de hoje. */
   weeks: (ProgressDay | null)[][]
@@ -92,6 +98,9 @@ export async function getProgressSummary(ctx: Ctx): Promise<ProgressSummary> {
     studyDay: today,
     current: state.current,
     longest: state.longest,
+    freezes: state.freezes,
+    nextFreezeIn: state.nextFreezeAt - state.progressToNext,
+    goalMetToday: state.days.get(today) === 'met',
     totalReviews,
     weeks,
     achievements,

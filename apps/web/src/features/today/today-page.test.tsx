@@ -124,6 +124,23 @@ describe('TodayPage', () => {
     expect(within(li).getByRole('button', { name: t.decks.study })).toBeDisabled()
   })
 
+  it('limite diário de novos esgotado mas sobram novos: Estudar tudo continua ativo e libera mais um lote misturado', async () => {
+    const ctx = makeTestCtx()
+    const a = await createDeck(ctx, 'Inglês')
+    await createDeck(ctx, 'Vazio')
+    const b = await createDeck(ctx, 'Francês')
+    await addNote(ctx, a.id, 3)
+    await addNote(ctx, b.id, 3)
+    await saveSettings(ctx, { newPerDay: 2 })
+    // Usa o orçamento do dia (2 novos) e nada fica vencido.
+    for (const card of (await ctx.db.cardState.toArray()).slice(0, 2)) {
+      await reviewCard(ctx, card.id, 3, 1000)
+    }
+    renderApp('/', ctx)
+    const link = await screen.findByRole('link', { name: t.today.studyAll })
+    expect(link).toHaveAttribute('href', '/revisao?mais=true')
+  })
+
   it('ao bater a meta mostra 100% e "Meta do dia atingida"', async () => {
     const ctx = makeTestCtx()
     const a = await createDeck(ctx, 'Inglês')

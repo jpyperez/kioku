@@ -12,10 +12,8 @@ import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
 import { formatDuration, formatStudyDay } from '../../ui/format'
 import { SortableList } from '../../ui/sortable-list'
-import { useToast } from '../../ui/toast'
 import { type DeckRef, DeleteDeckDialog, RenameDeckDialog } from '../decks/deck-dialogs'
-import { Flame } from '../streak/flame'
-import { Snowflake } from '../streak/snowflake'
+import { StreakBadges } from '../streak/streak-badges'
 import { StreakNotice } from '../streak/streak-notice'
 
 type DeckDialog = { kind: 'rename'; deck: DeckRef } | { kind: 'delete'; deck: DeckRef } | null
@@ -26,7 +24,6 @@ const LIVE_CLOCK = { refreshMs: 30_000 }
 const cardClass = 'rounded-card border border-line bg-surface-raised'
 
 export function TodayPage() {
-  const toast = useToast()
   const data = useLiveData(async (c) => {
     const [summary, decks, streak] = await Promise.all([
       getTodaySummary(c),
@@ -54,6 +51,9 @@ export function TodayPage() {
     ? 100
     : Math.min(100, Math.round((summary.reviewedToday / target) * 100))
   const canStudyAll = summary.dueTotal + summary.newToday > 0
+  // Orçamento do dia esgotado, mas sobram novos: como em cada baralho, o Estudar tudo libera mais
+  // um lote (newPerDay, o máximo escolhido pelo usuário), misturando os baralhos.
+  const moreAll = !canStudyAll && summary.newPerDay > 0 && decks.some((d) => d.newCards > 0)
   // O último baralho apagado some da lista: sair do modo de edição junto, sem botão sem efeito.
   const isEditing = editing && decks.length > 0
 
@@ -117,33 +117,12 @@ export function TodayPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div
-            data-lit={streak.goalMetToday}
-            {...(streak.current > 0
-              ? { role: 'img', 'aria-label': t.streak.label(streak.current) }
-              : {})}
-            className="flex items-center gap-1"
-          >
-            <Flame lit={streak.goalMetToday} className="h-6 w-6" />
-            {streak.current > 0 ? (
-              <span className="font-content text-lg font-semibold tabular-nums">
-                {streak.current}
-              </span>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            aria-label={t.streak.freezesLabel(streak.freezes)}
-            title={t.streak.nextFreeze(streak.nextFreezeIn)}
-            onClick={() => toast(t.streak.nextFreeze(streak.nextFreezeIn))}
-            data-empty={streak.freezes === 0}
-            className={`flex min-h-11 items-center gap-1 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-focus ${streak.freezes === 0 ? 'text-ink-muted' : 'text-accent'}`}
-          >
-            <Snowflake className="size-6" />
-            <span className="font-content text-lg font-semibold tabular-nums">
-              {streak.freezes}
-            </span>
-          </button>
+          <StreakBadges
+            current={streak.current}
+            goalMetToday={streak.goalMetToday}
+            freezes={streak.freezes}
+            nextFreezeIn={streak.nextFreezeIn}
+          />
           {decks.length > 0 ? (
             <Button
               size="sm"
@@ -235,8 +214,12 @@ export function TodayPage() {
             ))}
           </ul>
 
-          {canStudyAll ? (
-            <Link to="/revisao" className={`self-start ${buttonClass('ghost', 'underline')}`}>
+          {canStudyAll || moreAll ? (
+            <Link
+              to="/revisao"
+              {...(moreAll ? { search: { mais: true as const } } : {})}
+              className={`self-start ${buttonClass('ghost', 'underline')}`}
+            >
               {t.today.studyAll}
             </Link>
           ) : (
