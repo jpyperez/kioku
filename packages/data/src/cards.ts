@@ -11,6 +11,9 @@ import type { Ctx } from './ctx'
 import type { CardStateRow } from './db'
 import { getSettings } from './settings'
 
+/** Chave em `meta` com os pesos FSRS usados na última reconstrução do `cardState`. */
+const FSRS_PARAMS_KEY = 'fsrsParamsKey'
+
 /** `State.New` do ts-fsrs; o enum não é reexportado por `@kioku/core`. */
 const STATE_NEW = 0
 
@@ -93,8 +96,16 @@ export async function reconcileNoteCards(ctx: Ctx, note: Note): Promise<void> {
  */
 export async function rebuildCardState(ctx: Ctx): Promise<{ cards: number }> {
   const { db } = ctx
-  return db.transaction('rw', noteWriteTables(ctx), async () => {
-    const scheduler = schedulerFor(await getSettings(ctx))
+  return db.transaction('rw', [...noteWriteTables(ctx), db.meta], async () => {
+    const settings = await getSettings(ctx)
+    const scheduler = schedulerFor(settings)
+    // Só os pesos mudaram desde a última reconstrução (o servidor os otimizou): a memória é
+    // refeita, mas as datas já agendadas ficam, para nada mudar de hoje para amanhã.
+    const paramsKey = JSON.stringify(settings.fsrsParams)
+    const lastKey = (await db.meta.get(FSRS_PARAMS_KEY))?.value
+    const keepDue = lastKey !== undefined && lastKey !== paramsKey
+    const oldDue = new Map<string, number>()
+    if (keepDue) await db.cardState.each((r) => void oldDue.set(r.id, r.due))
     const liveDecks = new Set(
       (await db.decks.toArray()).filter((d) => d.deletedAt === null).map((d) => d.id),
     )
@@ -113,8 +124,15 @@ export async function rebuildCardState(ctx: Ctx): Promise<{ cards: number }> {
         )
       }
     }
+    if (keepDue) {
+      for (const r of rows) {
+        const due = oldDue.get(r.id)
+        if (due !== undefined) r.due = due
+      }
+    }
     await db.cardState.clear()
     await db.cardState.bulkAdd(rows)
+    await db.meta.put({ key: FSRS_PARAMS_KEY, value: paramsKey })
     return { cards: rows.length }
   })
 }
