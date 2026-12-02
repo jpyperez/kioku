@@ -14,6 +14,7 @@ import { Button } from '../../ui/button'
 import { ConfirmDialog } from '../../ui/dialog'
 import { downloadText } from '../../ui/download'
 import { Menu, MenuItem } from '../../ui/menu'
+import { CsvImportDialog } from '../settings/csv-import-dialog'
 import { DeckFormDialog } from './deck-form'
 
 interface Row {
@@ -39,6 +40,7 @@ type Dialog =
   | { kind: 'create' }
   | { kind: 'rename'; row: Row }
   | { kind: 'delete'; row: Row }
+  | { kind: 'import'; row: Row }
   | null
 
 interface DecksPageProps {
@@ -100,6 +102,9 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
                 <MenuItem onSelect={() => setDialog({ kind: 'rename', row })}>
                   {t.decks.rename}
                 </MenuItem>
+                <MenuItem onSelect={() => setDialog({ kind: 'import', row })}>
+                  {t.decks.importCsv}
+                </MenuItem>
                 <MenuItem onSelect={() => void exportDeck(row)}>{t.decks.exportCsv}</MenuItem>
                 <MenuItem danger onSelect={() => setDialog({ kind: 'delete', row })}>
                   {t.decks.delete}
@@ -126,6 +131,9 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
           initialName={dialog.row.name}
           onSubmit={async (name) => void (await renameDeck(ctx, dialog.row.deckId, name))}
         />
+      ) : null}
+      {dialog?.kind === 'import' ? (
+        <CsvImportDialog open onOpenChange={(o) => !o && close()} deckName={dialog.row.name} />
       ) : null}
       {dialog?.kind === 'delete' ? (
         <ConfirmDialog

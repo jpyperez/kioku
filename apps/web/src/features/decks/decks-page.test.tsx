@@ -103,4 +103,18 @@ describe('DecksPage', () => {
     await waitFor(() => expect(downloaded).toBe('Inglês.csv'))
     expect(await blobs[0]?.text()).toContain('ubiquitous')
   })
+
+  it('importa CSV (texto colado) para o baralho escolhido no menu', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/baralhos')
+    const deck = await createDeck(ctx, 'Inglês')
+    await user.click(await screen.findByRole('button', { name: t.decks.actionsFor('Inglês') }))
+    await user.click(await screen.findByRole('menuitem', { name: t.decks.importCsv }))
+    expect(await screen.findByLabelText(t.settings.csv.defaultDeck)).toHaveValue('Inglês')
+    await user.click(screen.getByLabelText(t.settings.csv.paste))
+    await user.paste('frente;verso\nhello;olá\n')
+    await user.click(await screen.findByRole('button', { name: t.settings.csv.run }))
+    await waitFor(async () => expect(await listNotes(ctx, deck.id)).toHaveLength(1))
+    expect(await listDecks(ctx)).toHaveLength(1)
+  })
 })

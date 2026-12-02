@@ -61,6 +61,7 @@ export const t = {
     save: 'Salvar',
     rename: 'Renomear',
     delete: 'Apagar',
+    importCsv: 'Importar CSV',
     exportCsv: 'Exportar CSV',
     confirmDelete: 'Apagar baralho',
     deleteTitle: 'Apagar baralho?',
