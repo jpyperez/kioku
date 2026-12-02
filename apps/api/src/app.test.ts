@@ -171,11 +171,26 @@ describe('convites', () => {
       json({ token }),
       json({}),
       json({ token: 42 }),
-      { method: 'POST', body: 'nao-json' },
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'nao-json' },
     ]) {
       const res = await app.request('/api/invites/accept', init)
       expect(res.status).toBe(400)
       expect(await res.json()).toEqual({ error: 'invalid_invite' })
+      expect(res.headers.get('set-cookie')).toBeNull()
+    }
+  })
+
+  it('POST /api/invites/accept sem content-type application/json responde 415 sem cookie', async () => {
+    const { app, db } = await createTestApp()
+    const { token } = await createInvite(db, 'admin-1')
+    for (const headers of [{}, { 'content-type': 'text/plain' }] as Record<string, string>[]) {
+      const res = await app.request('/api/invites/accept', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ token }),
+      })
+      expect(res.status).toBe(415)
+      expect(await res.json()).toEqual({ error: 'unsupported_media_type' })
       expect(res.headers.get('set-cookie')).toBeNull()
     }
   })

@@ -18,7 +18,7 @@ export async function createTestApp(
     id: string,
     role?: 'admin' | 'user',
     profile?: { name?: string; email?: string },
-  ): { fetch(path: string, init?: RequestInit): Promise<Response> }
+  ): { id: string; fetch(path: string, init?: RequestInit): Promise<Response> }
 }> {
   const pg = drizzle({ client: new PGlite(), schema })
   await migrate(pg, { migrationsFolder })
@@ -50,6 +50,7 @@ export async function createTestApp(
     db,
     asUser(id, role = 'user', profile = {}) {
       return {
+        id,
         fetch(path, init = {}) {
           const headers = new Headers(init.headers)
           headers.set('x-test-user', id)

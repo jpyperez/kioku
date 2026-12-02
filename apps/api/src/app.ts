@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { Db } from './db/client'
 import { errorTag } from './log'
+import { requireJson } from './require-json'
 import { inviteAcceptRoute, inviteAdminRoutes } from './routes/invites'
 import { applySync } from './sync/handler'
 import { syncRequestSchema } from './sync/schemas'
@@ -28,6 +29,9 @@ export interface AppDeps {
 type Env = { Variables: { user: AuthUser } }
 
 export const MAX_BODY_BYTES = 4 * 1024 * 1024
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
 
 export function createApp(deps: AppDeps): Hono {
   const api = new Hono<Env>()
@@ -64,12 +68,18 @@ export function createApp(deps: AppDeps): Hono {
       ...(user.email !== undefined ? { email: user.email } : {}),
     })
   })
-  protectedApi.post('/sync', async (c) => {
+  protectedApi.post('/sync', requireJson, async (c) => {
     let body: unknown
     try {
       body = await c.req.json()
     } catch {
       return c.json({ error: 'invalid_request' }, 400)
+    }
+    // Conta antes da validação: um aparelho de outra conta nunca deve ver um 400 (que o faria
+    // isolar registros) nem gravar nada.
+    const claimed = isRecord(body) ? body.accountId : undefined
+    if (typeof claimed === 'string' && claimed !== '' && claimed !== c.get('user').id) {
+      return c.json({ error: 'account_mismatch' }, 409)
     }
     const parsed = syncRequestSchema.safeParse(body)
     if (!parsed.success) return c.json({ error: 'invalid_request' }, 400)

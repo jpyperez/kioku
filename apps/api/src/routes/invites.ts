@@ -6,6 +6,7 @@ import type { AuthUser } from '../app'
 import { INVITE_COOKIE } from '../auth/auth'
 import { createInvite, findUsableInvite, listInvites, revokeInvite } from '../auth/invites'
 import type { Db } from '../db/client'
+import { requireJson } from '../require-json'
 
 type UserEnv = { Variables: { user: AuthUser } }
 
@@ -14,7 +15,7 @@ const acceptSchema = z.strictObject({ token: z.string().min(1).max(200) })
 /** Público: valida o convite e guarda o token num cookie curto que atravessa o login do Google. */
 export function inviteAcceptRoute(db: Db): Hono {
   const app = new Hono()
-  app.post('/invites/accept', async (c) => {
+  app.post('/invites/accept', requireJson, async (c) => {
     const parsed = acceptSchema.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success || !(await findUsableInvite(db, parsed.data.token))) {
       return c.json({ error: 'invalid_invite' }, 400)

@@ -14,6 +14,11 @@ export interface SyncChanges {
 }
 
 export interface SyncRequest {
+  /**
+   * Conta à qual o aparelho está vinculado. O servidor responde 409 (`account_mismatch`) sem
+   * gravar nada se ela não for a da sessão.
+   */
+  accountId: string
   cursor: number
   changes: SyncChanges
 }

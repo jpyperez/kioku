@@ -1,4 +1,5 @@
 import Papa from 'papaparse'
+import { isWellFormedText, LIMITS } from './limits'
 import { clozeIndices } from './notes'
 import { normalizeTags } from './tags'
 import type { NoteType } from './types'
@@ -143,17 +144,35 @@ export function parseCsv(text: string): {
       continue
     }
     const deck = unescapeFormula(get(fields, iDeck)).trim()
-    rows.push({
+    const row: CsvRow = {
       line,
       front,
       back: unescapeFormula(get(fields, iBack)),
       type,
       deck: deck === '' ? null : deck,
       tags: normalizeTags(unescapeFormula(get(fields, iTags)).split(/\s+/)),
-    })
+    }
+    const overLimit = limitError(row)
+    if (overLimit !== null) {
+      errors.push({ line, message: overLimit })
+      continue
+    }
+    rows.push(row)
   }
   errors.sort((a, b) => a.line - b.line)
   return { rows, errors, columns }
+}
+
+/** Motivo pelo qual o servidor recusaria a linha (limites do sync), ou `null` se ela cabe. */
+function limitError(row: CsvRow): string | null {
+  if (row.front.length > LIMITS.noteText) return 'Frente longa demais'
+  if (row.back.length > LIMITS.noteText) return 'Verso longo demais'
+  if (row.deck !== null && row.deck.length > LIMITS.deckName) return 'Nome de baralho longo demais'
+  if (row.tags.length > LIMITS.maxTags) return `Mais de ${LIMITS.maxTags} etiquetas`
+  if (row.tags.some((t) => t.length > LIMITS.tagLength)) return 'Etiqueta longa demais'
+  const texts = [row.front, row.back, row.deck ?? '', ...row.tags]
+  if (!texts.every(isWellFormedText)) return 'Texto com caracteres inválidos'
+  return null
 }
 
 export function findDuplicates(

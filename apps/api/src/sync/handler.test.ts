@@ -14,7 +14,13 @@ import { describe, expect, it } from 'vitest'
 import { createTestApp } from '../../test/harness'
 import { applySync } from './handler'
 
-type Client = { fetch(path: string, init?: RequestInit): Promise<Response> }
+type Client = { id: string; fetch(path: string, init?: RequestInit): Promise<Response> }
+
+/** Corpo com a conta vinculada do cliente (`accountId`), a menos que o teste já traga uma. */
+const withAccount = (body: unknown, accountId: string): unknown =>
+  typeof body === 'object' && body !== null && !Array.isArray(body) && !('accountId' in body)
+    ? { accountId, ...body }
+    : body
 
 const empty = (): SyncChanges => ({
   decks: [],
@@ -78,7 +84,7 @@ function post(client: Client, body: unknown): Promise<Response> {
   return client.fetch('/api/sync', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(withAccount(body, client.id)),
   })
 }
 
@@ -311,22 +317,37 @@ describe('POST /api/sync', () => {
     const ids = (c: SyncChanges) =>
       [...c.decks, ...c.notes, ...c.reviewLogs, ...c.dayMarks].map((r) => r.id).sort()
 
-    const p1 = await applySync(db, 'u1', { cursor: 0, changes: empty() }, 2)
+    const p1 = await applySync(db, 'u1', { accountId: 'u1', cursor: 0, changes: empty() }, 2)
     expect(ids(p1.changes)).toEqual(['d1', 'n1'])
     expect(p1.nextCursor).toBe(all[1]?.seq)
     expect(p1.hasMore).toBe(true)
 
-    const p2 = await applySync(db, 'u1', { cursor: p1.nextCursor, changes: empty() }, 2)
+    const p2 = await applySync(
+      db,
+      'u1',
+      { accountId: 'u1', cursor: p1.nextCursor, changes: empty() },
+      2,
+    )
     expect(ids(p2.changes)).toEqual(['d2', 'r1'])
     expect(p2.nextCursor).toBe(all[3]?.seq)
     expect(p2.hasMore).toBe(true)
 
-    const p3 = await applySync(db, 'u1', { cursor: p2.nextCursor, changes: empty() }, 2)
+    const p3 = await applySync(
+      db,
+      'u1',
+      { accountId: 'u1', cursor: p2.nextCursor, changes: empty() },
+      2,
+    )
     expect(ids(p3.changes)).toEqual(['n2'])
     expect(p3.nextCursor).toBe(all[4]?.seq)
     expect(p3.hasMore).toBe(false)
 
-    const p4 = await applySync(db, 'u1', { cursor: p3.nextCursor, changes: empty() }, 2)
+    const p4 = await applySync(
+      db,
+      'u1',
+      { accountId: 'u1', cursor: p3.nextCursor, changes: empty() },
+      2,
+    )
     expect(p4).toEqual({
       accountId: 'u1',
       changes: empty(),
@@ -338,7 +359,7 @@ describe('POST /api/sync', () => {
   it('pageSize exato: 2 linhas com pageSize 2 dá hasMore false', async () => {
     const { asUser, db } = await createTestApp()
     await sync(asUser('u1'), 0, { decks: [deck('d1'), deck('d2')] })
-    const p = await applySync(db, 'u1', { cursor: 0, changes: empty() }, 2)
+    const p = await applySync(db, 'u1', { accountId: 'u1', cursor: 0, changes: empty() }, 2)
     expect(p.changes.decks).toHaveLength(2)
     expect(p.hasMore).toBe(false)
   })
@@ -357,6 +378,50 @@ describe('POST /api/sync', () => {
     expect((await sync(u2, 0)).changes.decks).toEqual([
       deck('d1', { name: 'do u2', updatedAt: 9_000 }),
     ])
+  })
+
+  it('accountId diferente da sessão responde 409 account_mismatch sem gravar nada', async () => {
+    const { asUser, db } = await createTestApp()
+    const res = await post(asUser('u1'), {
+      accountId: 'u2',
+      cursor: 0,
+      changes: { ...empty(), decks: [deck('d1')] },
+    })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'account_mismatch' })
+    expect(await seqs(db, 'u1')).toEqual([])
+    expect(await seqs(db, 'u2')).toEqual([])
+  })
+
+  it('accountId diferente vence corpo inválido: 409, não 400', async () => {
+    const { asUser } = await createTestApp()
+    const res = await post(asUser('u1'), {
+      accountId: 'u2',
+      cursor: 0,
+      changes: { ...empty(), decks: [deck('d', { name: 'a b' })] },
+    })
+    expect(res.status).toBe(409)
+  })
+
+  it('sem content-type application/json responde 415 sem gravar nada', async () => {
+    const { asUser, db } = await createTestApp()
+    const body = JSON.stringify({
+      accountId: 'u1',
+      cursor: 0,
+      changes: { ...empty(), decks: [deck('d1')] },
+    })
+    for (const headers of [{}, { 'content-type': 'text/plain' }] as Record<string, string>[]) {
+      const res = await asUser('u1').fetch('/api/sync', { method: 'POST', headers, body })
+      expect(res.status).toBe(415)
+      expect(await res.json()).toEqual({ error: 'unsupported_media_type' })
+    }
+    const ok = await asUser('u1').fetch('/api/sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+      body,
+    })
+    expect(ok.status).toBe(200)
+    expect((await seqs(db, 'u1')).map((r) => r.id)).toEqual(['d1'])
   })
 
   it('userId forjado no corpo é recusado e não grava nada em outra conta', async () => {
@@ -401,6 +466,8 @@ describe('POST /api/sync', () => {
     const cases: [string, unknown][] = [
       ['JSON malformado', '{nao é json'],
       ['sem changes', { cursor: 0 }],
+      ['sem accountId', { accountId: undefined, cursor: 0, changes: empty() }],
+      ['accountId vazio', { accountId: '', cursor: 0, changes: empty() }],
       ['cursor negativo', { cursor: -1, changes: empty() }],
       ['cursor não inteiro', { cursor: 1.5, changes: empty() }],
       [
@@ -463,7 +530,7 @@ describe('POST /api/sync', () => {
         const res = await asUser('u1').fetch('/api/sync', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: typeof body === 'string' ? body : JSON.stringify(body),
+          body: typeof body === 'string' ? body : JSON.stringify(withAccount(body, 'u1')),
         })
         expect(res.status).toBe(400)
         expect(await res.json()).toEqual({ error: 'invalid_request' })

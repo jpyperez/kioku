@@ -78,7 +78,7 @@ async function run(
     const { cursor } = await getSyncState(ctx)
     let res: SyncResponse
     try {
-      res = await transport.sync({ cursor, changes })
+      res = await transport.sync({ accountId: me, cursor, changes })
     } catch (e) {
       // Corpo grande demais: nada foi aplicado nem confirmado; repete o ciclo com metade do lote,
       // que vale até o fim deste `syncOnce`. Um registro sozinho que não cabe não tem saída.
