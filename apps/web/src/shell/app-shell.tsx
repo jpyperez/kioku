@@ -3,6 +3,7 @@ import { LoginPage } from '../auth/login-page'
 import { useSession } from '../auth/session'
 import { t } from '../strings/pt-BR'
 import { Button } from '../ui/button'
+import { ToastProvider } from '../ui/toast'
 
 const items = [
   { to: '/', label: t.nav.today, exact: true },
@@ -43,7 +44,11 @@ export function AppShell() {
     )
   }
   if (status === 'signed-out') return <LoginPage />
-  return <AppLayout />
+  return (
+    <ToastProvider>
+      <AppLayout />
+    </ToastProvider>
+  )
 }
 
 function AppLayout() {

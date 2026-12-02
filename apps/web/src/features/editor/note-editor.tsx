@@ -7,6 +7,7 @@ import { messageOf } from '../../data/messages'
 import { t } from '../../strings/pt-BR'
 import { Button } from '../../ui/button'
 import { ConfirmDialog } from '../../ui/dialog'
+import { useToast } from '../../ui/toast'
 import { CardPreview, cardCount } from './card-preview'
 import { applyFormat, type Format, FormatToolbar } from './format-toolbar'
 import { getLastDeckId, setLastDeckId } from './last-deck'
@@ -26,6 +27,7 @@ export function NoteEditor({
   deckId?: string
 }) {
   const navigate = useNavigate()
+  const toast = useToast()
   const decks = useLiveData(listDecks)
   const [type, setType] = useState<NoteType>('basico')
   const [deckId, setDeckId] = useState<string | undefined>(initialDeckId ?? getLastDeckId())
@@ -33,7 +35,6 @@ export function NoteEditor({
   const [back, setBack] = useState('')
   const [tags, setTags] = useState('')
   const [error, setError] = useState<string | undefined>()
-  const [saved, setSaved] = useState(false)
   const [tab, setTab] = useState<'write' | 'preview'>('write')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [loaded, setLoaded] = useState(noteId === undefined)
@@ -79,7 +80,6 @@ export function NoteEditor({
 
   async function save() {
     if (!deckId) return
-    setSaved(false)
     const input = { deckId, type, front, back, tags: tags.split(/\s+/).filter(Boolean) }
     try {
       if (noteId) {
@@ -93,7 +93,7 @@ export function NoteEditor({
         setFront('')
         setBack('')
         setTags('')
-        setSaved(true)
+        toast(`${t.editor.saved} · ${t.editor.generates(count)}`)
         frontRef.current?.focus()
       }
     } catch (e) {
@@ -269,11 +269,6 @@ export function NoteEditor({
       {error ? (
         <p role="alert" className="text-danger">
           {error}
-        </p>
-      ) : null}
-      {saved ? (
-        <p role="status" className="text-ink-muted">
-          {t.editor.saved}
         </p>
       ) : null}
 

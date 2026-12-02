@@ -24,7 +24,9 @@ describe('NoteEditor', () => {
     await user.type(screen.getByLabelText(t.editor.back), 'onipresente')
     await user.type(screen.getByLabelText(t.editor.tags), ' Vocab  vocab Inglês')
     await user.click(screen.getByRole('button', { name: t.editor.save }))
-    expect(await screen.findByText(t.editor.saved)).toBeInTheDocument()
+    expect(
+      await screen.findByText(`${t.editor.saved} · ${t.editor.generates(1)}`),
+    ).toBeInTheDocument()
     const notes = await listNotes(ctx, deck.id)
     expect(notes).toHaveLength(1)
     expect(notes[0]?.front).toBe('ubiquitous')

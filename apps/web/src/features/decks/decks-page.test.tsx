@@ -116,5 +116,9 @@ describe('DecksPage', () => {
     await user.click(await screen.findByRole('button', { name: t.settings.csv.run }))
     await waitFor(async () => expect(await listNotes(ctx, deck.id)).toHaveLength(1))
     expect(await listDecks(ctx)).toHaveLength(1)
+    // avisa o resultado e volta para o baralho
+    expect(await screen.findByText(/1 criadas/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Inglês' })).toBeInTheDocument()
   })
 })

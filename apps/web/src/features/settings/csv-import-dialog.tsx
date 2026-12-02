@@ -7,6 +7,7 @@ import { Button } from '../../ui/button'
 import { Dialog } from '../../ui/dialog'
 import { readFileBytes } from '../../ui/read-file'
 import { TextField } from '../../ui/text-field'
+import { useToast } from '../../ui/toast'
 
 type Dup = 'skip' | 'update' | 'create'
 
@@ -14,12 +15,16 @@ export function CsvImportDialog({
   open,
   onOpenChange,
   deckName: initialDeckName,
+  onImported,
 }: {
   open: boolean
   onOpenChange(open: boolean): void
+  /** Chamado depois de importar com sucesso, antes de fechar. */
+  onImported?(): void
   /** Baralho que recebe as linhas sem coluna de baralho (ex.: aberto pelo menu do baralho). */
   deckName?: string
 }) {
+  const toast = useToast()
   const fileId = useId()
   const textId = useId()
   const dupId = useId()
@@ -81,10 +86,15 @@ export function CsvImportDialog({
     if (!plan) return
     setBusy(true)
     try {
-      setDone(t.settings.csv.done(await applyCsvImport(ctx, plan)))
+      const message = t.settings.csv.done(await applyCsvImport(ctx, plan))
+      setDone(message)
       setPlan(undefined)
       setBytes(undefined)
       setPasted('')
+      // Terminou: avisa e sai do diálogo (quem abriu decide para onde voltar).
+      toast(message)
+      onImported?.()
+      onOpenChange(false)
     } catch (e) {
       setError(messageOf(e))
     } finally {

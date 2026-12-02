@@ -6,7 +6,7 @@ import {
   listNotes,
   renameDeck,
 } from '@kioku/data'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ctx, useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
@@ -50,6 +50,7 @@ interface DecksPageProps {
 }
 
 export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPageProps = {}) {
+  const navigate = useNavigate()
   const rows = useLiveData(loadRows)
   const [dialog, setDialog] = useState<Dialog>(initialCreate ? { kind: 'create' } : null)
   const close = () => {
@@ -133,7 +134,14 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
         />
       ) : null}
       {dialog?.kind === 'import' ? (
-        <CsvImportDialog open onOpenChange={(o) => !o && close()} deckName={dialog.row.name} />
+        <CsvImportDialog
+          open
+          onOpenChange={(o) => !o && close()}
+          deckName={dialog.row.name}
+          onImported={() =>
+            void navigate({ to: '/baralhos/$deckId', params: { deckId: dialog.row.deckId } })
+          }
+        />
       ) : null}
       {dialog?.kind === 'delete' ? (
         <ConfirmDialog
