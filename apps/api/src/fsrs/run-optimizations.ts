@@ -28,12 +28,15 @@ export async function runOptimizations(
         .from(reviewLogs)
         .where(eq(reviewLogs.userId, u.userId))
       const [last] = await db
-        .select({ reviewCount: fsrsRuns.reviewCount })
+        .select({ reviewCount: fsrsRuns.reviewCount, paramsAfter: fsrsRuns.paramsAfter })
         .from(fsrsRuns)
         .where(and(eq(fsrsRuns.userId, u.userId), eq(fsrsRuns.applied, true)))
         .orderBy(desc(fsrsRuns.ranAt))
         .limit(1)
-      if (!isEligibleForOptimization(total, total - (last?.reviewCount ?? 0))) {
+      // Se um aparelho atrasado devolveu os pesos antigos, a última aplicação não vale mais.
+      const holds =
+        last !== undefined && JSON.stringify(last.paramsAfter) === JSON.stringify(u.fsrsParams)
+      if (!isEligibleForOptimization(total, total - (holds ? last.reviewCount : 0))) {
         out.skipped++
         continue
       }
@@ -73,7 +76,13 @@ export async function runOptimizations(
         if (apply) {
           await tx
             .update(settings)
-            .set({ fsrsParams: res.params, updatedAt: now, seq: sql`nextval('sync_seq')` })
+            // `updatedAt` nunca recua: com configurações mais novas que `now`, o LWW do sync
+            // descartaria os pesos novos.
+            .set({
+              fsrsParams: res.params,
+              updatedAt: sql`greatest(${settings.updatedAt} + 1, ${now}::bigint)`,
+              seq: sql`nextval('sync_seq')`,
+            })
             .where(eq(settings.userId, u.userId))
         }
       })

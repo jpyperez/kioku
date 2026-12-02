@@ -275,7 +275,7 @@ export async function importBackup(ctx: Ctx, data: unknown): Promise<ImportCount
   const { db } = ctx
   return db.transaction(
     'rw',
-    [db.decks, db.notes, db.reviewLogs, db.dayMarks, db.settings, db.cardState, db.meta],
+    [db.decks, db.notes, db.reviewLogs, db.dayMarks, db.settings, db.cardState],
     async () => {
       const decks = await lwwChanges(db.decks, backup.decks)
       const notes = await lwwChanges(db.notes, backup.notes)

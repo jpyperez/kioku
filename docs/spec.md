@@ -261,6 +261,14 @@ Responsável por — e coberto por testes antes do código:
 
 **Entregue:** `computeRetention` e `countUpcoming` em `@kioku/core`; `getProgressSummary` devolve `retention` e `upcoming`; seção "Retenção e carga" na tela Progresso (sem tela nova). Retenção = fração de revisões que não foram "Errei" nos últimos 30 dias de estudo, sem contar a primeira revisão de cada cartão; só aparece com 20 revisões ou mais (`MIN_RETENTION_REVIEWS`). Carga = cartões ativos já agendados (não novos) que vencem em 7 e em 30 dias, atrasados incluídos; não prevê revisões futuras nem cartões novos (a meta diária do usuário limita o dia). Aproximação: o log não guarda o estado anterior do cartão, então passos de aprendizado contam como revisão.
 
+### M4c · Otimizador FSRS automático — implementado, falta provar na Vercel (2026-12-02)
+
+**Entregue no código:** `buildFsrsItems`, `validateFsrs6Params`, `defaultFsrs6Params` e as regras de elegibilidade (≥ 1.000 revisões e ≥ 500 novas desde a última aplicação) em `@kioku/core`; `bindingOptimize` (`@open-spaced-repetition/binding` 0.6.3, sempre FSRS-6, importado só quando o cron roda, comparação de erro em holdout de todo 5º cartão); `runOptimizations` e a tabela `fsrs_runs` na API; rota `GET|POST /api/fsrs/run` protegida por `CRON_SECRET` e cron semanal no `vercel.json` (domingo 04:00 UTC); e `rebuildCardState` que mantém a `due` de todo cartão cujo histórico não mudou, então trocar os pesos refaz a memória sem mover datas. Nenhuma interface.
+
+**Falta (precisa do usuário):** enviar a branch e provar numa preview da Vercel que o binding nativo carrega na função. O binding exige Node ≥ 24 e o projeto da Vercel precisa estar nessa versão (hoje o `engines` não está fixado). Configurar `CRON_SECRET` (já existe se o push está ligado). Até lá a rota devolve `failed` por usuário sem afetar o resto.
+
+**Limites aceitos:** o sync resolve configurações por registro inteiro (LWW), então um aparelho atrasado que editar uma configuração pode devolver os pesos antigos; `updatedAt` do servidor nunca recua, e a execução da semana seguinte refaz a tentativa se os pesos foram revertidos. A rota roda os usuários em sequência dentro de 30 s, sem ordenação fixa. O UPDATE do cron não toma lock contra um sync simultâneo.
+
 ### 12.1 Pendências herdadas do M0 (`@kioku/core`)
 
 **Concluídas no M1a (2026-12-01):** `studyDayStart` em lacuna de DST com `rolloverHour` ≤ 2; validar `rolloverHour` (faixa e inteiro); export CSV com guard contra CSV injection (células iniciadas por `=`, `+`, `-`, `@`); tags com espaço (regra no parser/export); import CSV com decodificação Windows-1252 (Excel brasileiro).

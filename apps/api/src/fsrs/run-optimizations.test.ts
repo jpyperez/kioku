@@ -146,4 +146,27 @@ describe('runOptimizations', () => {
     const runs = await db.select().from(fsrsRuns)
     expect(runs.filter((r) => !r.applied)).toHaveLength(1)
   })
+
+  it('updatedAt nunca recua: com configurações mais novas que o relógio do cron, fica 1 ms acima', async () => {
+    const { db } = await createTestApp()
+    await addUser(db, 'u1')
+    await db
+      .update(settings)
+      .set({ updatedAt: NOW + 5000 })
+      .where(eq(settings.userId, 'u1'))
+    await addLogs(db, 'u1', 1000)
+    await runOptimizations(db, NOW, better)
+    const [s] = await db.select().from(settings)
+    expect(s?.updatedAt).toBe(NOW + 5001)
+  })
+
+  it('se um aparelho reverteu os pesos aplicados, a próxima semana tenta de novo', async () => {
+    const { db } = await createTestApp()
+    await addUser(db, 'u1')
+    await addLogs(db, 'u1', 1000)
+    expect((await runOptimizations(db, NOW, better)).applied).toBe(1)
+    // O sync de um aparelho atrasado devolveu os pesos antigos.
+    await db.update(settings).set({ fsrsParams: null }).where(eq(settings.userId, 'u1'))
+    expect((await runOptimizations(db, NOW + 1, better)).applied).toBe(1)
+  })
 })

@@ -52,8 +52,7 @@ async function tables(ctx: TestCtx) {
     dayMarks: await db.dayMarks.toArray(),
     settings: await db.settings.toArray(),
     cardState: await db.cardState.toArray(),
-    // `fsrsParamsKey` é anotação interna da reconstrução do cardState, não dado do backup.
-    meta: (await db.meta.toArray()).filter((m) => m.key !== 'fsrsParamsKey'),
+    meta: await db.meta.toArray(),
   }
 }
 
@@ -509,7 +508,7 @@ describe('importBackup', () => {
       cardState: [{ id: 'x' }],
     })
     expect(await ctx.db.notes.get('n1')).toEqual(note())
-    expect((await ctx.db.meta.toArray()).filter((m) => m.key !== 'fsrsParamsKey')).toEqual([])
+    expect(await ctx.db.meta.toArray()).toEqual([])
   })
 
   it('DataError lançado dentro da transação do import preserva classe e code', async () => {

@@ -117,7 +117,7 @@ describe('rebuildCardState', () => {
   })
 })
 
-describe('rebuildCardState com pesos novos', () => {
+describe('rebuildCardState preserva as datas de cartões com o mesmo histórico', () => {
   const W = [
     0.2172, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835,
     0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542,
@@ -130,11 +130,10 @@ describe('rebuildCardState com pesos novos', () => {
     await reviewCard(s.ctx, `${n.id}:0`, 3, 1000)
     s.ctx.advance(2 * DAY)
     await reviewCard(s.ctx, `${n.id}:0`, 3, 1000)
-    await rebuildCardState(s.ctx) // grava a chave dos pesos atuais
     return { ...s, cardId: `${n.id}:0` }
   }
 
-  it('trocar só os pesos refaz a memória mas mantém due, isNew e active', async () => {
+  it('trocar os pesos refaz a memória mas mantém due, isNew e active — na 1ª reconstrução e nas seguintes', async () => {
     const { ctx, cardId } = await reviewed()
     const before = await ctx.db.cardState.get(cardId)
     await saveSettings(ctx, { fsrsParams: NEW_W })
@@ -144,36 +143,30 @@ describe('rebuildCardState com pesos novos', () => {
     expect(after?.isNew).toBe(before?.isNew)
     expect(after?.active).toBe(before?.active)
     expect(after?.memory.stability).not.toBe(before?.memory.stability)
+    await rebuildCardState(ctx)
+    await rebuildCardState(ctx)
+    expect((await ctx.db.cardState.get(cardId))?.due).toBe(before?.due)
   })
 
-  it('segunda reconstrução com os mesmos pesos volta ao comportamento normal (due reconstruída)', async () => {
-    const { ctx, cardId } = await reviewed()
-    await saveSettings(ctx, { fsrsParams: NEW_W })
-    await rebuildCardState(ctx)
-    const kept = await ctx.db.cardState.get(cardId)
-    await rebuildCardState(ctx)
-    const rebuilt = await ctx.db.cardState.get(cardId)
-    expect(rebuilt?.due).toBe(rebuilt?.memory.due.getTime())
-    expect(rebuilt?.due).not.toBe(kept?.due)
-  })
-
-  it('mudar só a retenção-alvo não preserva due', async () => {
+  it('cartão com revisão nova no histórico tem a due reconstruída', async () => {
     const { ctx, cardId } = await reviewed()
     const before = await ctx.db.cardState.get(cardId)
-    await saveSettings(ctx, { targetRetention: 0.8 })
-    await rebuildCardState(ctx)
-    const after = await ctx.db.cardState.get(cardId)
-    expect(after?.due).not.toBe(before?.due)
-  })
-
-  it('a primeira reconstrução do aparelho (sem chave) não preserva nada', async () => {
-    const { ctx, add } = await setup()
-    const n = await add('a')
-    await reviewCard(ctx, `${n.id}:0`, 3, 1000)
+    ctx.advance(10 * DAY)
+    // Revisão vinda de outro aparelho: entra direto no log, sem passar por reviewCard.
+    await ctx.db.reviewLogs.add({
+      id: 'remote-1',
+      userId: 'local',
+      cardId,
+      rating: 3,
+      reviewedAt: ctx.now(),
+      durationMs: 1000,
+      studyDay: '2099-01-01',
+    })
     await saveSettings(ctx, { fsrsParams: NEW_W })
     await rebuildCardState(ctx)
-    const row = await ctx.db.cardState.get(`${n.id}:0`)
-    expect(row?.due).toBe(row?.memory.due.getTime())
+    const after = await ctx.db.cardState.get(cardId)
+    expect(after?.due).toBe(after?.memory.due.getTime())
+    expect(after?.due).not.toBe(before?.due)
   })
 
   it('cartão sem linha antiga usa a due reconstruída', async () => {
