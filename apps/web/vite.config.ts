@@ -4,13 +4,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-/** Opções do Workbox; exportadas para o teste conferir sem montar o plugin. */
-export const workboxOptions = {
+/** Globs pré-cacheados pelo service worker (src/sw.ts); exportados para o teste conferir. */
+export const injectManifestOptions = {
   globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
-  navigateFallback: 'index.html',
-  // O callback do OAuth (/api/auth/callback/google) é uma navegação; o SW não pode devolver a casca.
-  navigateFallbackDenylist: [/^\/api\//],
-  cleanupOutdatedCaches: true,
 }
 
 export default defineConfig({
@@ -22,7 +18,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png'],
-      workbox: workboxOptions,
+      // SW próprio (src/sw.ts) para tratar push; precache, fallback SPA e autoUpdate ficam lá.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      injectManifest: injectManifestOptions,
       manifest: {
         name: 'Kioku',
         short_name: 'Kioku',

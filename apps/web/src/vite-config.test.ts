@@ -1,11 +1,37 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import config, { workboxOptions } from '../vite.config'
+import config, { injectManifestOptions } from '../vite.config'
+
+const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8')
 
 describe('vite.config', () => {
+  it('o plugin PWA usa injectManifest com o sw.ts próprio e o mesmo pré-cache', () => {
+    const pwa = (config.plugins ?? [])
+      .flat()
+      .find((p) => p && 'name' in p && p.name === 'vite-plugin-pwa')
+    expect(pwa).toBeDefined()
+    const src = read('../vite.config.ts')
+    expect(src).toContain("strategies: 'injectManifest'")
+    expect(src).toContain("filename: 'sw.ts'")
+    expect(injectManifestOptions.globPatterns).toEqual(['**/*.{js,css,html,woff2,png,svg}'])
+  })
+
   it('o service worker não engole /api/ (o callback do OAuth é uma navegação)', () => {
-    const deny = workboxOptions.navigateFallbackDenylist ?? []
-    expect(deny.some((re) => re.test('/api/auth/callback/google'))).toBe(true)
-    expect(deny.some((re) => re.test('/baralhos'))).toBe(false)
+    const sw = read('./sw.ts')
+    const m = sw.match(/denylist:\s*\[(\/.+\/)\]/)
+    expect(m).not.toBeNull()
+    const re = new RegExp((m?.[1] ?? '').slice(1, -1))
+    expect(re.test('/api/auth/callback/google')).toBe(true)
+    expect(re.test('/baralhos')).toBe(false)
+  })
+
+  it('o /sw.js é servido com Cache-Control: no-cache', () => {
+    const vercel = JSON.parse(read('../../../vercel.json'))
+    const header = vercel.services.web.headers.find(
+      (h: { source: string }) => h.source === '/sw.js',
+    )
+    expect(header?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache' })
   })
 
   it('o servidor de desenvolvimento encaminha /api para a API local', () => {
