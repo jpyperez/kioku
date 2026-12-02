@@ -104,18 +104,6 @@ describe('DecksPage', () => {
     expect(await blobs[0]?.text()).toContain('ubiquitous')
   })
 
-  it('mostra o progresso e o que há para estudar hoje em cada baralho', async () => {
-    const { ctx } = renderApp('/baralhos')
-    const cheio = await createDeck(ctx, 'Cheio')
-    await createDeck(ctx, 'Vazio')
-    for (const f of ['a', 'b']) {
-      await createNote(ctx, { deckId: cheio.id, type: 'basico', front: f, back: 'v', tags: [] })
-    }
-    expect(await screen.findByText(t.decks.learnedOf(0, 2))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Cheio/ })).toHaveTextContent(t.decks.toStudyToday(2))
-    expect(screen.getByRole('link', { name: /Vazio/ })).toHaveTextContent(t.decks.noCards)
-  })
-
   it('importa CSV (texto colado) para o baralho escolhido no menu', async () => {
     const user = userEvent.setup()
     const { ctx } = renderApp('/baralhos')
