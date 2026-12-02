@@ -75,6 +75,10 @@ export const t = {
     actionsFor: (name: string) => `Ações de ${name}`,
     notesCount: (n: number) => `${n} ${n === 1 ? 'nota' : 'notas'}`,
     dueCount: (n: number) => `${n} ${n === 1 ? 'vencido' : 'vencidos'}`,
+    learnedOf: (learned: number, total: number) => `Aprendidos: ${learned} / ${total}`,
+    toStudyToday: (n: number) => `${n} ${n === 1 ? 'cartão' : 'cartões'} para estudar hoje`,
+    nothingToday: 'Nada para estudar hoje',
+    noCards: 'Sem cartões ainda',
   },
   editor: {
     titleNew: 'Nova nota',

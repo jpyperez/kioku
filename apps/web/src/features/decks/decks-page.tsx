@@ -3,6 +3,7 @@ import {
   deleteDeck,
   exportCsv,
   getDeckCounts,
+  getTodaySummary,
   listNotes,
   renameDeck,
 } from '@kioku/data'
@@ -22,16 +23,25 @@ interface Row {
   name: string
   due: number
   notes: number
+  total: number
+  learned: number
+  learning: number
+  /** Vencidos + novos que entram hoje: o que dá para estudar agora neste baralho. */
+  toStudy: number
 }
 
 async function loadRows(c: typeof ctx): Promise<Row[]> {
-  const counts = await getDeckCounts(c)
+  const [counts, summary] = await Promise.all([getDeckCounts(c), getTodaySummary(c)])
   return Promise.all(
     counts.map(async (d) => ({
       deckId: d.deckId,
       name: d.name,
       due: d.due,
       notes: (await listNotes(c, d.deckId)).length,
+      total: d.total,
+      learned: d.learned,
+      learning: d.learning,
+      toStudy: d.due + (summary.newToday > 0 ? d.newCards : 0),
     })),
   )
 }
@@ -95,9 +105,32 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
                 className="flex min-h-14 flex-1 flex-col justify-center px-4 py-2 focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <span className="font-content text-lg">{row.name}</span>
-                <span className="text-sm text-ink-muted">
-                  {t.decks.notesCount(row.notes)} · {t.decks.dueCount(row.due)}
-                </span>
+                {row.total > 0 ? (
+                  <>
+                    {/* Decorativa: os mesmos números estão no texto logo abaixo. */}
+                    <span
+                      aria-hidden
+                      className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-line/40"
+                    >
+                      <span
+                        className="h-full bg-accent"
+                        style={{ width: `${(row.learned / row.total) * 100}%` }}
+                      />
+                      <span
+                        className="h-full bg-accent/40"
+                        style={{ width: `${(row.learning / row.total) * 100}%` }}
+                      />
+                    </span>
+                    <span className="mt-1 text-sm text-ink-muted">
+                      {t.decks.learnedOf(row.learned, row.total)}
+                    </span>
+                    <span className="text-sm text-ink-muted">
+                      {row.toStudy > 0 ? t.decks.toStudyToday(row.toStudy) : t.decks.nothingToday}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-sm text-ink-muted">{t.decks.noCards}</span>
+                )}
               </Link>
               <Menu label={t.decks.actionsFor(row.name)}>
                 <MenuItem onSelect={() => setDialog({ kind: 'rename', row })}>
