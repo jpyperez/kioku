@@ -32,9 +32,11 @@ const running = new WeakMap<Ctx, Promise<{ pushed: number; pulled: number }>>()
  * não `sent`.
  *
  * **Registro recusado (400 → `rejected`):** o lote é dividido ao meio, como no 413, até isolar o
- * registro; recusado sozinho, ele sai da fila para `meta.rejected` (fica na tabela, não se perde)
- * e o ciclo segue com os demais no tamanho de lote de antes. Um 400 sem nada a empurrar (só pull)
- * é erro do servidor (`server`).
+ * registro. Recusado sozinho, o ciclo manda uma sonda sem push (mesma conta e cursor): só se ela
+ * passar o 400 é culpa do registro, que sai da fila para `meta.rejected` (fica na tabela, não se
+ * perde) e o ciclo segue com os demais no tamanho de lote de antes. Se a sonda também falhar, o
+ * pedido inteiro é que está sendo recusado (proxy, PWA desatualizado): nada é isolado e o erro
+ * sobe (`server` para um 400). Um 400 sem nada a empurrar (só pull) é `server`.
  *
  * **`cardState`:** as páginas do pull são aplicadas sem reconstruir; a reconstrução roda uma vez,
  * no fim do ciclo (também se ele falhar no meio), se alguma página mudou registros.
@@ -51,6 +53,27 @@ export function syncOnce(
   })
   running.set(ctx, p)
   return p
+}
+
+/**
+ * Pedido sem push na mesma conta e cursor, para saber se um 400 é do registro isolado ou do
+ * pedido inteiro. A resposta é descartada (o pull segue no laço). Falhou: lança e nada é isolado.
+ */
+async function probeWithoutPush(
+  transport: SyncTransport,
+  accountId: string,
+  cursor: number,
+): Promise<void> {
+  try {
+    await transport.sync({
+      accountId,
+      cursor,
+      changes: { decks: [], notes: [], reviewLogs: [], dayMarks: [], settings: null },
+    })
+  } catch (e) {
+    if (e instanceof SyncError && e.code !== 'rejected') throw e
+    throw new SyncError('server', 'pedido recusado mesmo sem push')
+  }
 }
 
 async function run(
@@ -75,6 +98,8 @@ async function run(
   let limit = batchSize
   // Tamanho do lote antes de começar a dividir por causa de um 400; volta a valer após o isolamento.
   let beforeReject: number | null = null
+  let failed = false
+  let failure: unknown
   try {
     do {
       const { changes, sent } = await collectPush(ctx, limit)
@@ -96,6 +121,7 @@ async function run(
           const [only] = sent
           if (sent.length === 0) throw new SyncError('server', 'pedido sem push recusado')
           if (sent.length === 1 && only) {
+            await probeWithoutPush(transport, me, cursor)
             await quarantineOutboxRow(ctx, only)
             limit = beforeReject ?? limit
             beforeReject = null
@@ -122,9 +148,21 @@ async function run(
       hasMore ||
       ((await listOutbox(ctx, 1))[0]?.n ?? Number.POSITIVE_INFINITY) <= backlogEnd
     )
-  } finally {
-    if (pulled > 0) await rebuildCardState(ctx)
+  } catch (e) {
+    failed = true
+    failure = e
   }
+  // Reconstrói também quando o ciclo falhou no meio (páginas já aplicadas).
+  if (pulled > 0) {
+    try {
+      await rebuildCardState(ctx)
+    } catch (re) {
+      // Não troca o erro original do ciclo; só o nome do erro vai para o log.
+      if (!failed) throw re
+      console.error('rebuildCardState falhou', re instanceof Error ? re.name : typeof re)
+    }
+  }
+  if (failed) throw failure
 
   await ctx.db.meta.put({ key: 'lastSyncAt', value: ctx.now() })
   return { pushed, pulled }

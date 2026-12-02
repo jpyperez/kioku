@@ -1,5 +1,5 @@
 import type { SyncChanges, SyncRequest, SyncResponse } from '@kioku/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Ctx } from './ctx'
 import { createDeck } from './decks'
 import { createNote, updateNote } from './notes'
@@ -280,6 +280,91 @@ describe('syncOnce', () => {
     await syncOnce(ctx, server)
     expect(server.notes.get(n.id)).toMatchObject({ front: 'corrigida' })
     expect((await getSyncState(ctx)).rejectedCount).toBe(0)
+  })
+
+  it('400 em TODO pedido (corpo inteiro recusado): vira server e não isola nada', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.reviewLogs.bulkPut(logs(10))
+    let calls = 0
+    server.sync = async () => {
+      calls += 1
+      if (calls > 50) throw new Error('laço infinito')
+      throw new SyncError('rejected')
+    }
+    const err = await syncOnce(ctx, server, { batchSize: 8 }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(SyncError)
+    expect(err).toMatchObject({ code: 'server' })
+    const state = await getSyncState(ctx)
+    expect(state.pending).toBe(10)
+    expect(state.rejectedCount).toBe(0)
+    expect(await ctx.db.meta.get('rejected')).toBeUndefined()
+    // 8 → 4 → 2 → 1 recusados e a sonda sem push também recusada
+    expect(calls).toBe(5)
+  })
+
+  it('isolado um registro, a sonda sem push falha: nada é isolado e o erro sobe', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    await ctx.db.reviewLogs.bulkPut(logs(2))
+    const realSync = server.sync.bind(server)
+    const probes: SyncRequest[] = []
+    server.sync = async (req) => {
+      const empty =
+        req.changes.reviewLogs.length === 0 &&
+        req.changes.decks.length === 0 &&
+        req.changes.notes.length === 0 &&
+        req.changes.dayMarks.length === 0 &&
+        req.changes.settings === null
+      if (empty) {
+        probes.push(structuredClone(req))
+        throw new SyncError('network')
+      }
+      if (req.changes.reviewLogs.some((l) => l.id === 'log-0')) throw new SyncError('rejected')
+      return realSync(req)
+    }
+    await expect(syncOnce(ctx, server, { batchSize: 2 })).rejects.toMatchObject({
+      code: 'network',
+    })
+    expect(probes).toHaveLength(1)
+    expect(probes[0]).toMatchObject({ accountId: 'a', cursor: 0 })
+    const state = await getSyncState(ctx)
+    expect(state.rejectedCount).toBe(0)
+    expect(state.pending).toBe(2)
+  })
+
+  it('linha órfã num lote de 1 nunca é isolada por um 400', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    const d = await createDeck(ctx, 'some')
+    await ctx.db.decks.delete(d.id)
+    server.failWith = new SyncError('rejected')
+    await expect(syncOnce(ctx, server, { batchSize: 1 })).rejects.toMatchObject({ code: 'server' })
+    expect((await getSyncState(ctx)).rejectedCount).toBe(0)
+    expect(await ctx.db.meta.get('rejected')).toBeUndefined()
+  })
+
+  it('falha do rebuild no fim não troca o erro original do ciclo', async () => {
+    const ctx = createTestCtx()
+    const server = new FakeServer()
+    server.pages = [
+      { ...empty(), decks: [{ id: 'x', name: 'x', updatedAt: 5, deletedAt: null }] },
+      empty(),
+    ]
+    const realSync = server.sync.bind(server)
+    let n = 0
+    server.sync = async (req) => {
+      n += 1
+      if (n === 2) throw new SyncError('network')
+      return realSync(req)
+    }
+    const spy = vi.spyOn(ctx.db.cardState, 'clear').mockRejectedValue(new Error('idb'))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(syncOnce(ctx, server)).rejects.toMatchObject({ code: 'network' })
+    expect(spy).toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith('rebuildCardState falhou', 'Error')
+    spy.mockRestore()
+    log.mockRestore()
   })
 
   it('rejected num pedido sem push (só pull) vira server, sem isolar nada', async () => {
