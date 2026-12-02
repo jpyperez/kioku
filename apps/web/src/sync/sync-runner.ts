@@ -22,7 +22,7 @@ export interface SyncRunner {
   subscribe(fn: (s: SyncStatus) => void): () => void
 }
 
-const DEFAULT_INTERVAL_MS = 180_000
+const DEFAULT_INTERVAL_MS = 60_000
 /** Lock entre abas do sync; a troca de conta o pede (esperando) antes de apagar os dados. */
 export const SYNC_LOCK_NAME = 'kioku-sync'
 
