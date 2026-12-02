@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { t } from '../../strings/pt-BR'
 import { useToast } from '../../ui/toast'
 import { Flame } from './flame'
@@ -9,25 +10,44 @@ export function StreakBadges({
   goalMetToday,
   freezes,
   nextFreezeIn,
+  flameLinksToProgress = false,
 }: {
   current: number
   goalMetToday: boolean
   freezes: number
   nextFreezeIn: number
+  /** Em Hoje: tocar na chama abre a tela de Progresso. */
+  flameLinksToProgress?: boolean
 }) {
   const toast = useToast()
+  const flame = (
+    <>
+      <Flame lit={goalMetToday} className="h-6 w-6" />
+      {current > 0 ? (
+        <span className="font-content text-lg font-semibold tabular-nums">{current}</span>
+      ) : null}
+    </>
+  )
   return (
     <div className="flex items-center gap-3">
-      <div
-        data-lit={goalMetToday}
-        {...(current > 0 ? { role: 'img', 'aria-label': t.streak.label(current) } : {})}
-        className="flex items-center gap-1"
-      >
-        <Flame lit={goalMetToday} className="h-6 w-6" />
-        {current > 0 ? (
-          <span className="font-content text-lg font-semibold tabular-nums">{current}</span>
-        ) : null}
-      </div>
+      {flameLinksToProgress ? (
+        <Link
+          to="/progresso"
+          data-lit={goalMetToday}
+          aria-label={current > 0 ? t.streak.label(current) : t.progress.title}
+          className="flex min-h-11 items-center gap-1 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          {flame}
+        </Link>
+      ) : (
+        <div
+          data-lit={goalMetToday}
+          {...(current > 0 ? { role: 'img', 'aria-label': t.streak.label(current) } : {})}
+          className="flex items-center gap-1"
+        >
+          {flame}
+        </div>
+      )}
       <button
         type="button"
         aria-label={t.streak.freezesLabel(freezes)}

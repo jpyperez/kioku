@@ -217,6 +217,14 @@ describe('TodayPage', () => {
       expect(await screen.findByLabelText(t.streak.label(3))).toBeInTheDocument()
     })
 
+    it('tocar na chama abre a tela de Progresso', async () => {
+      const user = userEvent.setup()
+      const ctx = await setup([-3, -2, -1])
+      renderApp('/', ctx)
+      await user.click(await screen.findByLabelText(t.streak.label(3)))
+      expect(await screen.findByRole('heading', { level: 1, name: t.progress.title })).toBeVisible()
+    })
+
     it('a chama fica apagada até a meta de hoje', async () => {
       const ctx = await setup([-3, -2, -1])
       renderApp('/', ctx)

@@ -122,6 +122,7 @@ export function TodayPage() {
             goalMetToday={streak.goalMetToday}
             freezes={streak.freezes}
             nextFreezeIn={streak.nextFreezeIn}
+            flameLinksToProgress
           />
           {decks.length > 0 ? (
             <Button
