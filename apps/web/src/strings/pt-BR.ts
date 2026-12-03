@@ -19,6 +19,8 @@ export const t = {
     tagline: 'Estude com repetição espaçada, onde estiver.',
     signInGoogle: 'Entrar com Google',
     signInError: 'Não foi possível entrar. Tente de novo.',
+    notAllowed:
+      'Esta conta não tem acesso ao Kioku. O cadastro é só por convite: peça um link a quem administra o app.',
     sessionExpired: 'Sua sessão expirou. Entre de novo; seus dados neste aparelho continuam aqui.',
     needsInternet: 'O primeiro acesso precisa de internet. Conecte-se para entrar.',
     switch: {

@@ -109,7 +109,11 @@ describe('sessão', () => {
     stubNetwork(401)
     mount()
     await userEvent.click(await screen.findByRole('button', { name: t.auth.signInGoogle }))
-    expect(authClient.signIn.social).toHaveBeenCalledWith({ provider: 'google', callbackURL: '/' })
+    expect(authClient.signIn.social).toHaveBeenCalledWith({
+      provider: 'google',
+      callbackURL: '/',
+      errorCallbackURL: '/',
+    })
   })
 
   it('sessão confirmada online é gravada para abrir offline, com nome e e-mail do /api/me', async () => {

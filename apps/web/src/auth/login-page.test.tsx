@@ -47,6 +47,20 @@ describe('LoginPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent(t.auth.sessionExpired)
   })
 
+  it('volta do Google sem convite: explica que o cadastro é só por convite e limpa a URL', () => {
+    window.history.replaceState(null, '', '/?error=signup_requires_invite')
+    mount(value())
+    expect(screen.getByRole('alert')).toHaveTextContent(t.auth.notAllowed)
+    expect(window.location.search).toBe('')
+  })
+
+  it('volta do Google com outro erro: mostra o erro genérico', () => {
+    window.history.replaceState(null, '', '/?error=access_denied')
+    mount(value())
+    expect(screen.getByRole('alert')).toHaveTextContent(t.auth.signInError)
+    expect(window.location.search).toBe('')
+  })
+
   it('falha ao entrar mostra erro acessível', async () => {
     mount(value({ signIn: vi.fn(async () => Promise.reject(new Error('x'))) }))
     await userEvent.click(screen.getByRole('button', { name: t.auth.signInGoogle }))

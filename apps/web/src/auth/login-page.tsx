@@ -3,10 +3,30 @@ import { t } from '../strings/pt-BR'
 import { Button } from '../ui/button'
 import { useSession } from './session'
 
+/**
+ * Motivo da volta do Google (`/?error=<código>`), lido uma vez e tirado da barra de endereço para
+ * não reaparecer ao recarregar. `signup_requires_invite` → conta sem convite; outro código (ex.:
+ * cancelou no Google) → erro genérico.
+ */
+function takeRedirectError(): 'not-allowed' | 'generic' | null {
+  try {
+    const url = new URL(window.location.href)
+    const code = url.searchParams.get('error')
+    if (code === null) return null
+    url.searchParams.delete('error')
+    url.searchParams.delete('error_description')
+    window.history.replaceState(window.history.state, '', url)
+    return code === 'signup_requires_invite' ? 'not-allowed' : 'generic'
+  } catch {
+    return null
+  }
+}
+
 export function LoginPage() {
   const { signIn, offline, expired } = useSession()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [redirectError] = useState(takeRedirectError)
 
   async function enter() {
     setBusy(true)
@@ -35,9 +55,14 @@ export function LoginPage() {
         <Button variant="primary" disabled={busy} onClick={() => void enter()}>
           {t.auth.signInGoogle}
         </Button>
-        {failed ? (
+        {failed || redirectError === 'generic' ? (
           <p role="alert" className="text-danger">
             {t.auth.signInError}
+          </p>
+        ) : null}
+        {redirectError === 'not-allowed' && !failed ? (
+          <p role="alert" className="text-danger">
+            {t.auth.notAllowed}
           </p>
         ) : null}
       </div>

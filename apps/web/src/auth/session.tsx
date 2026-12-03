@@ -305,7 +305,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await serverSignOut()
       writeSignedOut(false)
     }
-    const { error } = await authClient.signIn.social({ provider: 'google', callbackURL: '/' })
+    // Se o cadastro for recusado (sem convite), o Better Auth volta para `/?error=<código>` e a
+    // tela de login explica o motivo.
+    const { error } = await authClient.signIn.social({
+      provider: 'google',
+      callbackURL: '/',
+      errorCallbackURL: '/',
+    })
     if (error) throw new Error(error.message ?? 'signIn')
   }, [])
 
