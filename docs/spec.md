@@ -223,14 +223,11 @@ Responsável por — e coberto por testes antes do código:
 | **M3 · Hábito** | Meta, sequência e proteções na UI, calendário, conquistas, Web Push + cron | lembrete chega e proteção é consumida corretamente |
 | **M4 · Estatísticas e acabamento** | Estatísticas, Busca, otimização de parâmetros FSRS, polimento do design system A1 (claro + escuro Sumi) | — |
 
-### M2 · Contas e sync — implementado, aguardando deploy (2026-12-02)
+### M2 · Contas e sync — implementado e em produção (2026-12-02)
 
 **Entregue no código:** API Hono (`apps/api`) com Drizzle/Neon, Better Auth com Google, convites (admin), sincronização push/pull com LWW canônico, sync automático e painel de conta no web, teste de convergência entre dois aparelhos, configuração da Vercel (`vercel.json` com services, `apps/api/vercel-entry.mjs`, bundle `apps/api/dist/server.mjs`) e documentação de deploy.
 
-**Falta (manual, pelo usuário):**
-- Configurar Neon, Google OAuth, projeto Vercel com as variáveis e o domínio/CNAME (passos no README, "Deploy").
-- Fazer merge em `main` e esperar o deploy.
-- Verificação em produção (checklist do README): admin entra, convite para segunda conta, terceira conta recusada, iPhone offline e convergência com o computador, `GET /api/health`.
+**Em produção** desde 2026-12-02 em `kioku.hyoou.dev` (Neon, Google OAuth e projeto Vercel configurados; passos no README, "Deploy"). Depois do deploy: a recusa de cadastro sem convite passou a mostrar uma mensagem na tela de login (`errorCallbackURL: '/'`, 2026-12-03).
 
 **Pós-MVP:** tema B2 · Mochi com mascote, imagens nos cartões (v1.1), convites por qualquer usuário, tempo real, swipe no mobile, i18n.
 
@@ -269,7 +266,7 @@ Responsável por — e coberto por testes antes do código:
 
 **Limites aceitos:** o sync resolve configurações por registro inteiro (LWW), então um aparelho atrasado que editar uma configuração pode devolver os pesos antigos; `updatedAt` do servidor nunca recua e a execução da semana seguinte refaz a tentativa se os pesos foram revertidos. A rota roda os usuários em sequência dentro de 30 s, sem ordenação fixa. O UPDATE do cron não toma lock contra um sync simultâneo. A execução real (com usuário elegível) ainda não ocorreu: só a sonda sintética foi provada.
 
-### M4d · Polimento de design (diretrizes da Apple) — implementado (2026-12-02)
+### M4d · Polimento de design (diretrizes da Apple) — implementado e em produção (2026-12-03)
 
 **Entregue:** o cartão de revisão cresce quando há pouco texto (`cardTextSize`/`cardTextClass`, em `apps/web/src/features/review/card-text-size.ts`: pela linha mais longa do texto visível, até 4 caracteres muito grande, até 12 grande, até 40 médio, e mais que isso o tamanho padrão; texto curto centralizado, estruturado — código, `$`, listas, imagem — nunca ampliado); fontes de escrita (Noto Sans JP, Noto Sans KR, Noto Serif Hebrew) com `unicode-range` que exclui o latim, para o latim ficar sempre no Source Serif 4; toque mínimo de 44px também no `Button sm`; texto do sistema no iPhone (`font: -apple-system-body` na raiz) e fonte da UI `-apple-system` com Inter de reserva; tracking e entrelinha de títulos; texto secundário em 14px; barra inferior com ícones (`ui/icons.tsx`) e material translúcido (`.nav-bar`); ícone de sair na revisão; `prefers-reduced-transparency` e `prefers-contrast: more` na barra.
 
@@ -299,13 +296,12 @@ Responsável por — e coberto por testes antes do código:
 
 **Sobrou:**
 - Servir o build em HTTPS (`kioku.lab` no Caddy do `home-lab`), firewall e conferir no iPhone real: abrir, instalar, modo avião, claro/escuro, safe areas e `navigator.storage.persisted()` (Task 4 do plano; passos manuais em outro repositório). Marco final no iPhone ainda não verificado.
-- Na Revisão, cartões marcados "Errei" só voltam quando vencerem (decisão do plano); repetição dentro da sessão seria uma tarefa à parte.
+- ~~Na Revisão, cartões marcados "Errei" só voltam quando vencerem~~ — resolvido (2026-12-03, commit `041e648`): cartões em aprendizado voltam na mesma sessão (passo de aprendizado de 1 min; vencidos passam à frente).
 - O bundle principal passa de 500 kB (aviso do Vite): dividir o código por rota se pesar no iPhone.
 - Pull-to-refresh, swipe, desfazer nota, imagens e tema Mochi seguem fora de escopo.
 
 ## 13. Questões em aberto
-1. **Otimizador FSRS no navegador** — verificar disponibilidade de build WASM; senão, rodar no servidor. (Q28)
-   - Candidato a validar no M4: `fsrs-browser` (fsrs-rs em WASM, disponível no npm).
+1. ~~**Otimizador FSRS no navegador**~~ — resolvido no M4c: roda no servidor (`@open-spaced-repetition/binding`, sempre FSRS-6), com cron semanal. (Q28)
 
 ## Apêndice — Referências da pesquisa
 - FSRS / open-spaced-repetition: https://github.com/open-spaced-repetition
