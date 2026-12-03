@@ -28,7 +28,12 @@ export function TodayPage() {
     const [summary, decks, streak] = await Promise.all([
       getTodaySummary(c),
       getDeckCounts(c),
-      getStreakSummary(c),
+      // A sequência é um complemento: se a consulta falhar, Hoje abre sem chama e sem aviso em vez
+      // de ficar em "Carregando…" para sempre.
+      getStreakSummary(c).catch((e: unknown) => {
+        console.error('getStreakSummary', e)
+        return null
+      }),
     ])
     return { summary, decks, streak }
   }, LIVE_CLOCK)
@@ -117,13 +122,15 @@ export function TodayPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <StreakBadges
-            current={streak.current}
-            goalMetToday={streak.goalMetToday}
-            freezes={streak.freezes}
-            nextFreezeIn={streak.nextFreezeIn}
-            flameLinksToProgress
-          />
+          {streak ? (
+            <StreakBadges
+              current={streak.current}
+              goalMetToday={streak.goalMetToday}
+              freezes={streak.freezes}
+              nextFreezeIn={streak.nextFreezeIn}
+              flameLinksToProgress
+            />
+          ) : null}
           {decks.length > 0 ? (
             <Button
               size="sm"
@@ -137,7 +144,7 @@ export function TodayPage() {
         </div>
       </header>
 
-      {streak.notice ? <StreakNotice notice={streak.notice} /> : null}
+      {streak?.notice ? <StreakNotice notice={streak.notice} /> : null}
 
       {decks.length === 0 ? (
         <div className={`flex flex-col items-start gap-3 p-5 ${cardClass}`}>

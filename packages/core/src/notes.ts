@@ -1,7 +1,8 @@
 import { cardId } from './ids'
 import type { Card, Note } from './types'
 
-const CLOZE = /\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}/g
+// `[\s\S]` e não `.`: a lacuna pode atravessar quebras de linha.
+const CLOZE = /\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/g
 
 export function clozeIndices(text: string): number[] {
   const found = new Set<number>()

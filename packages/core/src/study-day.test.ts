@@ -57,3 +57,14 @@ test.each([0, 23])('rolloverHour válido (%i) não lança', (h) => {
   expect(() => toStudyDay(0, 'UTC', h)).not.toThrow()
   expect(() => studyDayStart('2026-01-01', 'UTC', h)).not.toThrow()
 })
+
+test('wallParts: o cache por fuso não mistura fusos nem guarda fuso inválido', () => {
+  const instant = Date.UTC(2026, 5, 1, 2, 30) // 02:30 UTC
+  const sp = toStudyDay(instant, 'America/Sao_Paulo', 0)
+  const tokyo = toStudyDay(instant, 'Asia/Tokyo', 0)
+  expect(sp).toBe('2026-05-31')
+  expect(tokyo).toBe('2026-06-01')
+  expect(toStudyDay(instant, 'America/Sao_Paulo', 0)).toBe(sp) // 2ª chamada, vinda do cache
+  expect(() => toStudyDay(instant, 'Fuso/Invalido', 0)).toThrow(RangeError)
+  expect(() => toStudyDay(instant, 'Fuso/Invalido', 0)).toThrow(RangeError)
+})

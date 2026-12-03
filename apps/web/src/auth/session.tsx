@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { ctx } from '../data/app-data'
 import { downloadBackup } from '../features/settings/backup-section'
+import { disablePush } from '../features/settings/push-client'
 import { SYNC_LOCK_NAME } from '../sync/sync-runner'
 import { AccountSwitchDialog } from './account-switch-dialog'
 import { authClient } from './auth-client'
@@ -103,6 +104,29 @@ async function serverSignOut(): Promise<boolean> {
     return !res?.error
   } catch {
     return false
+  }
+}
+
+const PUSH_DROP_TIMEOUT_MS = 3000
+
+/**
+ * Cancela a assinatura push deste aparelho ao sair da conta. Melhor esforço e com tempo limite:
+ * sem rede o servidor não apaga a linha, mas o aparelho se desassina do mesmo jeito e a linha some
+ * no primeiro envio recusado. Nunca lança nem segura a saída.
+ */
+async function dropPushSubscription(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      disablePush(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, PUSH_DROP_TIMEOUT_MS)
+      }),
+    ])
+  } catch {
+    // sem assinatura, sem service worker ou servidor fora do ar: seguir com a saída
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -317,6 +341,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     runId.current += 1
+    // Antes de encerrar a sessão (o servidor ainda precisa dela para apagar a assinatura): o
+    // aparelho deixa de receber o lembrete da conta que está saindo.
+    await dropPushSubscription()
     // Sem rede (ou erro do servidor): sai localmente e lembra, para não reentrar pelo cookie
     // ainda válido; `refresh` repete o signOut quando a rede voltar.
     writeSignedOut(!(await serverSignOut()))

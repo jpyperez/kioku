@@ -50,3 +50,12 @@ test('dica vazia na lacuna mostra [...]', () => {
 test('clozeIndices ordena numericamente', () => {
   expect(clozeIndices('{{c10::a}} {{c2::b}}')).toEqual([2, 10])
 })
+
+test('lacuna com quebra de linha dentro vale como uma lacuna só', () => {
+  const multi = 'Lista:\n{{c1::primeira linha\nsegunda linha}} fim\n{{c2::outra::dica\ncom linha}}'
+  expect(clozeIndices(multi)).toEqual([1, 2])
+  expect(renderCard({ type: 'lacuna', front: multi, back: '' }, 1)).toEqual({
+    front: 'Lista:\n[...] fim\noutra',
+    back: 'Lista:\n**primeira linha\nsegunda linha** fim\noutra',
+  })
+})

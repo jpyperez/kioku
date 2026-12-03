@@ -4,6 +4,26 @@ export const REMINDER_WINDOW_MS = 1_800_000
 
 const MINUTE_MS = 60_000
 
+// Um formatador por fuso (criar é caro e o cron chama isto para cada assinatura).
+const clockFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function clockFormatter(timezone: string): Intl.DateTimeFormat | null {
+  const cached = clockFormatters.get(timezone)
+  if (cached) return cached
+  try {
+    const formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+    clockFormatters.set(timezone, formatter)
+    return formatter
+  } catch {
+    return null
+  }
+}
+
 // Devolve o minuto MAIS RECENTE (ms, alinhado ao minuto) em (now − windowMs, now] cuja hora
 // local (no `timezone`) é igual a `reminderAt` ('HH:MM'), ou null se nenhum. Itera minutos para ser robusto a DST e a
 // fusos com deslocamento fracionado.
@@ -18,17 +38,8 @@ export function reminderMatch(
   windowMs: number = REMINDER_WINDOW_MS,
 ): number | null {
   if (reminderAt === null) return null
-  let formatter: Intl.DateTimeFormat
-  try {
-    formatter = new Intl.DateTimeFormat('en-GB', {
-      timeZone: timezone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })
-  } catch {
-    return null
-  }
+  const formatter = clockFormatter(timezone)
+  if (!formatter) return null
   for (
     let minute = Math.floor(now / MINUTE_MS) * MINUTE_MS;
     minute > now - windowMs;

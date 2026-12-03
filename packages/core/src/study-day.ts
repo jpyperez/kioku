@@ -11,17 +11,30 @@ interface WallParts {
   second: number
 }
 
+// Criar um `Intl.DateTimeFormat` é caro e `wallParts` roda muitas vezes por consulta: um por fuso.
+// Fuso inválido lança `RangeError` ao criar e não entra no cache.
+const wallFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function wallFormatter(timezone: string): Intl.DateTimeFormat {
+  let formatter = wallFormatters.get(timezone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+    wallFormatters.set(timezone, formatter)
+  }
+  return formatter
+}
+
 function wallParts(instant: number, timezone: string): WallParts {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  })
+  const formatter = wallFormatter(timezone)
   const values: Record<string, number> = {}
   for (const part of formatter.formatToParts(instant)) {
     if (part.type !== 'literal') values[part.type] = Number(part.value)

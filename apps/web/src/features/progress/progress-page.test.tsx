@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { t } from '../../strings/pt-BR'
 import { renderApp } from '../../test-render'
 import { makeTestCtx } from '../../test-utils'
+import { formatStudyDay } from '../../ui/format'
 
 const TODAY: StudyDay = '2026-01-05'
 
@@ -39,6 +40,20 @@ describe('ProgressPage', () => {
     expect(screen.queryByText(t.progress.unlocked)).toBeNull()
     expect(screen.getByText(t.progress.achievementProgress(0, 7))).toBeInTheDocument()
     expect(screen.getByText(t.progress.legend.frozen)).toBeInTheDocument()
+  })
+
+  it('tocar num dia do heatmap mostra a data e o estado; tocar de novo esconde', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp('/progresso', await setup([-3, -2, -1]))
+    await screen.findByRole('img', { name: t.progress.heatmapLabel(3, 0) })
+    const cells = container.querySelectorAll<HTMLElement>('[data-day]')
+    const met = [...cells].find((c) => c.className.includes('bg-accent')) as HTMLElement
+    await user.click(met)
+    expect(screen.getByTestId('heatmap-detail')).toHaveTextContent(
+      t.progress.dayDetail(formatStudyDay(met.dataset.day as string), t.progress.legend.met),
+    )
+    await user.click(met)
+    expect(screen.getByTestId('heatmap-detail')).toBeEmptyDOMElement()
   })
 
   it('com histórico: 7 dias seguidos desbloqueia a conquista', async () => {

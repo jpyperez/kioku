@@ -10,6 +10,8 @@ const ACHIEVEMENT_NAMES: Record<AchievementId, string> = {
   'reviews-10000': '10.000 revisões',
 }
 
+const streakUnit = (n: number) => (n === 1 ? 'dia seguido' : 'dias seguidos')
+
 export const t = {
   auth: {
     title: 'Kioku',
@@ -93,6 +95,7 @@ export const t = {
     heatmapLabel: (met: number, frozen: number) =>
       `Últimas ${PROGRESS_WEEKS} semanas: ${met} ${met === 1 ? 'dia cumprido' : 'dias cumpridos'}, ${frozen} ${frozen === 1 ? 'protegido' : 'protegidos'}`,
     legend: { met: 'Cumprido', frozen: 'Protegido', none: 'Sem estudo' },
+    dayDetail: (date: string, status: string) => `${date}: ${status}`,
     achievementsHeading: 'Conquistas',
     achievementName: (id: AchievementId) => ACHIEVEMENT_NAMES[id],
     achievementProgress: (value: number, threshold: number) =>
@@ -106,7 +109,7 @@ export const t = {
       `Já agendados: ${d7} ${d7 === 1 ? 'cartão' : 'cartões'} nos próximos 7 dias · ${d30} nos próximos 30`,
   },
   streak: {
-    label: (n: number) => `${n} ${n === 1 ? 'dia seguido' : 'dias seguidos'}`,
+    label: (n: number) => `${n} ${streakUnit(n)}`,
     noticeFrozen: (days: number) =>
       days === 1 ? 'Uma proteção salvou sua sequência' : `${days} proteções salvaram sua sequência`,
     noticeBroken: 'Sua sequência recomeça hoje',
@@ -116,7 +119,7 @@ export const t = {
         ? 'Falta 1 dia de meta cumprida para a próxima proteção'
         : `Faltam ${n} dias de meta cumprida para a próxima proteção`,
     continue: 'Continuar',
-    unit: (n: number) => (n === 1 ? 'dia seguido' : 'dias seguidos'),
+    unit: streakUnit,
   },
   decks: {
     title: 'Baralhos',

@@ -21,6 +21,7 @@ describe('vite.config', () => {
     expect(injectManifestOptions.globIgnores).toContain('**/fonts-lazy/**')
     const sw = read('./sw.ts')
     expect(sw).toContain('CacheFirst')
+    expect(sw).toContain('ExpirationPlugin')
     expect(sw).toContain("request.destination === 'font'")
     expect(read('../vite.config.ts')).toContain('fonts-lazy')
   })

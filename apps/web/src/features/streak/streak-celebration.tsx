@@ -14,10 +14,11 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-function weekdayInitial(studyDay: string): string {
-  return new Intl.DateTimeFormat('pt-BR', { weekday: 'narrow', timeZone: 'UTC' })
-    .format(new Date(`${studyDay}T00:00:00Z`))
-    .toUpperCase()
+const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' })
+
+/** "seg", "ter", "qua"…: a inicial sozinha repetia (T/T, Q/Q, S/S) e não separava os dias. */
+export function weekdayLabel(studyDay: string): string {
+  return weekdayFormat.format(new Date(`${studyDay}T00:00:00Z`)).replace('.', '')
 }
 
 function Check() {
@@ -106,7 +107,7 @@ export function StreakCelebration({
             <span
               className={`text-xs ${i === week.length - 1 ? 'font-semibold text-ink underline underline-offset-4' : 'text-ink-muted'}`}
             >
-              {weekdayInitial(d.studyDay)}
+              {weekdayLabel(d.studyDay)}
             </span>
           </li>
         ))}

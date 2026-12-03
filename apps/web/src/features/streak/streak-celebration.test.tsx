@@ -58,6 +58,16 @@ describe('StreakCelebration', () => {
     expect(screen.getByRole('heading', { name: t.streak.label(5) })).toHaveFocus()
   })
 
+  it('cada dia da tira tem um rótulo diferente (sem letras repetidas)', () => {
+    stubMotion(true)
+    const { container } = render(<StreakCelebration before={4} current={5} week={week} />)
+    const labels = [...container.querySelectorAll('[data-status] span.text-xs')].map(
+      (el) => el.textContent,
+    )
+    expect(labels).toEqual(['qui', 'sex', 'sáb', 'dom', 'seg', 'ter', 'qua'])
+    expect(new Set(labels).size).toBe(7)
+  })
+
   it('a tira tem 7 dias e marca met e frozen de forma distinta', () => {
     stubMotion(true)
     const { container } = render(<StreakCelebration before={4} current={5} week={week} />)

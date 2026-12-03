@@ -30,6 +30,20 @@ describe('rotas de push', () => {
     expect(await res.json()).toEqual({ publicKey: 'chave-publica' })
   })
 
+  it('subscribe e unsubscribe com corpo que não é JSON → 415', async () => {
+    const { asUser } = await createTestApp({ push })
+    const u = asUser('u1')
+    for (const method of ['POST', 'DELETE']) {
+      const res = await u.fetch('/api/push/subscribe', {
+        method,
+        headers: { 'content-type': 'text/plain' },
+        body: JSON.stringify(sub()),
+      })
+      expect(res.status).toBe(415)
+      expect(await res.json()).toEqual({ error: 'unsupported_media_type' })
+    }
+  })
+
   it('subscribe sem login → 401', async () => {
     const { app } = await createTestApp({ push })
     const res = await app.request('/api/push/subscribe', json('POST', sub()))

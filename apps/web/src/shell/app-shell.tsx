@@ -1,4 +1,5 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { Suspense } from 'react'
 import { LoginPage } from '../auth/login-page'
 import { useSession } from '../auth/session'
 import { refreshLiveData } from '../data/app-data'
@@ -75,7 +76,9 @@ function AppLayout() {
         data-scroll-root
         className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden font-ui [overscroll-behavior-y:contain] pt-[env(safe-area-inset-top)]"
       >
-        <Outlet />
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
       </main>
       {studying ? null : (
         <nav

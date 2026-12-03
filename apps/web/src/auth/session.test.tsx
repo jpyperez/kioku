@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setCtxForTests } from '../data/app-data'
+import { disablePush } from '../features/settings/push-client'
 import { createAppRouter } from '../router'
 import { t } from '../strings/pt-BR'
 import { captureDownloads } from '../test-downloads'
@@ -14,6 +15,11 @@ import { SESSION_KEY, SessionProvider, SIGNED_OUT_KEY, useSession } from './sess
 
 vi.mock('./auth-client', () => ({
   authClient: { signIn: { social: vi.fn(async () => ({})) }, signOut: vi.fn(async () => ({})) },
+}))
+
+vi.mock('../features/settings/push-client', async (orig) => ({
+  ...(await orig<typeof import('../features/settings/push-client')>()),
+  disablePush: vi.fn(async () => {}),
 }))
 
 const stored = { accountId: 'acc-A', name: 'Ana', email: 'ana@x.com', role: 'user' as const }
@@ -305,6 +311,30 @@ describe('sessão', () => {
       await waitFor(() => expect(authClient.signIn.social).toHaveBeenCalled())
       expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull()
     })
+  })
+
+  it('sair cancela a assinatura push do aparelho antes de encerrar a sessão', async () => {
+    const order: string[] = []
+    vi.mocked(disablePush).mockImplementationOnce(async () => {
+      order.push('push')
+    })
+    vi.mocked(authClient.signOut).mockImplementationOnce(async () => {
+      order.push('signOut')
+      return {} as never
+    })
+    stubNetwork({ accountId: 'acc-A', role: 'user' })
+    mount()
+    await userEvent.click(await screen.findByTestId('probe-signout'))
+    await waitFor(() => expect(order).toEqual(['push', 'signOut']))
+  })
+
+  it('sair segue mesmo se cancelar o push falhar', async () => {
+    vi.mocked(disablePush).mockRejectedValueOnce(new Error('sem rede'))
+    stubNetwork({ accountId: 'acc-A', role: 'user' })
+    mount()
+    await userEvent.click(await screen.findByTestId('probe-signout'))
+    expect(await screen.findByRole('button', { name: t.auth.signInGoogle })).toBeInTheDocument()
+    expect(authClient.signOut).toHaveBeenCalled()
   })
 
   it('cancelar a troca sai da conta e mantém os dados', async () => {

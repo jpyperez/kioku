@@ -11,9 +11,11 @@ const segmenter =
     ? new Intl.Segmenter('und', { granularity: 'grapheme' })
     : undefined
 
+/** Caracteres visíveis: normaliza para NFC antes (hangul em jamos e acentos combinados contam como um). */
 function countChars(text: string): number {
-  if (segmenter) return [...segmenter.segment(text)].length
-  return Array.from(text.normalize('NFC')).length
+  const nfc = text.normalize('NFC')
+  if (segmenter) return [...segmenter.segment(nfc)].length
+  return Array.from(nfc).length
 }
 
 /** Tamanho do texto de um lado do cartão, pelo texto visível: pouco texto cresce. */

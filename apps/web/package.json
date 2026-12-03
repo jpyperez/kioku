@@ -37,6 +37,7 @@
     "rehype-katex": "^7.0.1",
     "rehype-sanitize": "^6.0.0",
     "remark-math": "^6.0.0",
+    "workbox-expiration": "7.4.1",
     "workbox-strategies": "^7.4.1"
   },
   "devDependencies": {

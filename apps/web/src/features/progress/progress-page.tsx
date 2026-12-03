@@ -1,5 +1,6 @@
 import { MIN_RETENTION_REVIEWS } from '@kioku/core'
 import { getProgressSummary, type ProgressAchievement, type ProgressDay } from '@kioku/data'
+import { useState } from 'react'
 import { useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
 import { formatStudyDay } from '../../ui/format'
@@ -12,8 +13,8 @@ const cardBase = 'rounded-card border bg-surface-raised'
 const cardClass = `${cardBase} border-line`
 
 // Estado nunca só por cor: preenchido (cumprido), só contorno (protegido), apagado (sem estudo).
-function cellClass(day: ProgressDay, today: string): string {
-  const base = 'aspect-square rounded-[3px] border'
+function cellClass(day: ProgressDay, today: string, picked: string | null): string {
+  const base = `aspect-square rounded-[3px] border${day.studyDay === picked ? ' outline outline-2 outline-offset-1 outline-ink' : ''}`
   const ring =
     day.studyDay === today ? ' ring-2 ring-ink ring-offset-1 ring-offset-surface-raised' : ''
   if (day.status === 'met') return `${base} border-accent bg-accent${ring}`
@@ -67,6 +68,8 @@ function Achievement({ a }: { a: ProgressAchievement }) {
 
 export function ProgressPage() {
   const data = useLiveData((c) => getProgressSummary(c), LIVE_CLOCK)
+  // Dia tocado no heatmap: o `title` não aparece no toque, então o detalhe vai para uma linha fixa.
+  const [picked, setPicked] = useState<string | null>(null)
 
   if (!data) {
     return (
@@ -80,6 +83,7 @@ export function ProgressPage() {
   const days = data.weeks.flat().filter((d): d is ProgressDay => d !== null)
   const met = days.filter((d) => d.status === 'met').length
   const frozen = days.filter((d) => d.status === 'frozen').length
+  const pickedDay = days.find((d) => d.studyDay === picked)
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 p-4">
@@ -98,10 +102,15 @@ export function ProgressPage() {
 
       <section className={`flex flex-col gap-3 p-3 ${cardClass}`}>
         <h2 className="font-content text-base font-semibold">{t.progress.heatmapHeading}</h2>
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: complemento visual para toque e mouse; quem usa leitor de tela já tem o resumo no aria-label */}
         <div
           role="img"
           aria-label={t.progress.heatmapLabel(met, frozen)}
           className="grid w-full max-w-[26rem] auto-cols-fr grid-flow-col grid-rows-7 gap-1"
+          onClick={(e) => {
+            const day = (e.target as HTMLElement).closest<HTMLElement>('[data-day]')?.dataset.day
+            setPicked((cur) => (day === undefined || day === cur ? null : day))
+          }}
         >
           {data.weeks.flatMap((week) =>
             week.map((day, i) =>
@@ -109,9 +118,9 @@ export function ProgressPage() {
                 <span
                   // biome-ignore lint/suspicious/noArrayIndexKey: posição fixa na grade
                   key={day.studyDay + i}
-                  aria-hidden
+                  data-day={day.studyDay}
                   title={formatStudyDay(day.studyDay)}
-                  className={cellClass(day, data.studyDay)}
+                  className={cellClass(day, data.studyDay, picked)}
                 />
               ) : (
                 // biome-ignore lint/suspicious/noArrayIndexKey: posição fixa na grade
@@ -120,6 +129,19 @@ export function ProgressPage() {
             ),
           )}
         </div>
+        <p data-testid="heatmap-detail" className="min-h-5 text-sm text-ink-muted">
+          {pickedDay
+            ? t.progress.dayDetail(
+                formatStudyDay(pickedDay.studyDay),
+                // Perdido e pendente aparecem como "sem estudo", igual às células (decisão do M3c).
+                t.progress.legend[
+                  pickedDay.status === 'met' || pickedDay.status === 'frozen'
+                    ? pickedDay.status
+                    : 'none'
+                ],
+              )
+            : null}
+        </p>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
           {(['met', 'frozen', 'none'] as const).map((k) => (
             <li key={k} className="flex items-center gap-1.5">

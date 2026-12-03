@@ -80,6 +80,14 @@ for (const f of FAMILIES) {
       /url\(\.\/files\/([^)]+)\) format\('woff2-variations'\);\s*unicode-range: ([^;]+);/g,
     ),
   ]
+  // Guarda: se o Fontsource mudar o formato do CSS, o regex deixaria de casar e o gerador
+  // produziria um CSS vazio ou incompleto sem avisar.
+  const declared = (src.match(/@font-face/g) ?? []).length
+  if (faces.length === 0 || faces.length !== declared) {
+    throw new Error(
+      `${f.pkg}: ${faces.length} de ${declared} @font-face reconhecidos em wght.css; o formato do pacote mudou, ajuste o regex.`,
+    )
+  }
   for (const m of faces) {
     const file = m[1]
     const ranges = dropLatin(parseRange(m[2]))
@@ -109,6 +117,8 @@ for (const weight of [400, 700]) {
 }
 `
 }
+
+if (eager.length === 0) throw new Error('nenhuma fatia eager: confira `wanted` e `minHit`.')
 
 fs.writeFileSync('src/fonts-scripts.css', css)
 fs.writeFileSync('font-slices.json', `${JSON.stringify({ eager }, null, 2)}\n`)

@@ -6,16 +6,29 @@ import {
   type RouterHistory,
   useNavigate,
 } from '@tanstack/react-router'
+import { lazy } from 'react'
 import { DeckNotesPage } from './features/decks/deck-notes-page'
 import { DecksPage } from './features/decks/decks-page'
-import { NoteEditor } from './features/editor/note-editor'
 import { InvitePage } from './features/invite/invite-page'
 import { ProgressPage } from './features/progress/progress-page'
-import { ReviewPage } from './features/review/review-page'
-import { SearchPage, type SearchParams } from './features/search/search-page'
-import { SettingsPage } from './features/settings/settings-page'
+import type { SearchParams } from './features/search/search-page'
 import { TodayPage } from './features/today/today-page'
 import { AppShell } from './shell/app-shell'
+
+// Telas pesadas (Markdown, KaTeX, CSV, backup) saem do pacote inicial: o iPhone interpreta menos
+// JavaScript na abertura. Os pedaços entram no pré-cache do PWA, então seguem abrindo offline.
+const NoteEditor = lazy(() =>
+  import('./features/editor/note-editor').then((m) => ({ default: m.NoteEditor })),
+)
+const ReviewPage = lazy(() =>
+  import('./features/review/review-page').then((m) => ({ default: m.ReviewPage })),
+)
+const SearchPage = lazy(() =>
+  import('./features/search/search-page').then((m) => ({ default: m.SearchPage })),
+)
+const SettingsPage = lazy(() =>
+  import('./features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
+)
 
 const rootRoute = createRootRoute({ component: AppShell })
 
