@@ -48,6 +48,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  tone = 'danger',
   onConfirm,
 }: {
   open: boolean
@@ -55,6 +56,7 @@ export function ConfirmDialog({
   title: string
   description: string
   confirmLabel: string
+  tone?: 'danger' | 'primary'
   onConfirm(): void
 }) {
   return (
@@ -70,7 +72,7 @@ export function ConfirmDialog({
             <AlertDialog.Cancel asChild>
               <Button>{t.common.cancel}</Button>
             </AlertDialog.Cancel>
-            <AlertDialog.Action className={buttonClass('danger')} onClick={onConfirm}>
+            <AlertDialog.Action className={buttonClass(tone)} onClick={onConfirm}>
               {confirmLabel}
             </AlertDialog.Action>
           </div>

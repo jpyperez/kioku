@@ -168,6 +168,39 @@ describe('getQueue', () => {
     expect(q).toHaveLength(1)
     expect(q[0]?.deckId).toBe(deck.id)
   })
+
+  it('sibling burying: ida_e_volta e lacuna só colocam 1 irmão na fila e enterram o outro no dia', async () => {
+    const { ctx, add } = await setup(10)
+    const n1 = await add('あ', { type: 'ida_e_volta', back: 'a' })
+    const n2 = await add('{{c1::x}} {{c2::y}}', { type: 'lacuna' })
+    const q1 = await getQueue(ctx, { random: () => 0.999 })
+    expect(q1.filter((i) => i.noteId === n1.id)).toHaveLength(1)
+    expect(q1.filter((i) => i.noteId === n2.id)).toHaveLength(1)
+
+    // Revisa o 1º cartão de n1 hoje: o irmão fica enterrado hoje (mesmo com more: true)
+    const firstN1 = q1.find((i) => i.noteId === n1.id)
+    expect(firstN1).toBeDefined()
+    await logReview(ctx, firstN1?.cardId ?? '', ctx.now(), 'log-n1')
+    await ctx.db.cardState.update(firstN1?.cardId ?? '', {
+      isNew: false,
+      due: ctx.now() + 86_400_000,
+    })
+    const q2 = await getQueue(ctx, { more: true, random: () => 0.999 })
+    expect(q2.some((i) => i.noteId === n1.id)).toBe(false)
+
+    // O próprio cartão revisado hoje (em aprendizado vencido) continua voltando
+    await ctx.db.cardState.update(firstN1?.cardId ?? '', { due: ctx.now() - 1000 })
+    const q3 = await getQueue(ctx, { random: () => 0.999 })
+    expect(q3.filter((i) => i.noteId === n1.id).map((i) => i.cardId)).toEqual([firstN1?.cardId])
+
+    // No studyDay seguinte, o irmão volta a aparecer
+    await ctx.db.cardState.update(firstN1?.cardId ?? '', { due: ctx.now() + 10 * 86_400_000 })
+    ctx.advance(24 * 3600_000)
+    const q4 = await getQueue(ctx, { random: () => 0.999 })
+    const n1Tomorrow = q4.filter((i) => i.noteId === n1.id)
+    expect(n1Tomorrow).toHaveLength(1)
+    expect(n1Tomorrow[0]?.cardId).not.toBe(firstN1?.cardId)
+  })
 })
 
 describe('newBudgetLeft', () => {
@@ -202,14 +235,26 @@ describe('newBudgetLeft', () => {
 })
 
 describe('getCardView', () => {
-  it('lacuna: front de cada cartão esconde o seu cN', async () => {
+  it('lacuna: front de cada cartão esconde o seu cN e expõe noteId, lapses e isLeech', async () => {
     const { ctx, deck, add } = await setup()
     const n = await add('{{c1::a}} {{c2::b}}', { type: 'lacuna' })
     const v2 = await getCardView(ctx, `${n.id}:2`)
+    expect(v2.noteId).toBe(n.id)
+    expect(v2.ordinal).toBe(2)
     expect(v2.front).toBe('a [...]')
     expect(v2.deckId).toBe(deck.id)
     expect(v2.isNew).toBe(true)
+    expect(v2.lapses).toBe(0)
+    expect(v2.isLeech).toBe(false)
+    expect(v2.scratchpad).toBe('off')
     expect((await getCardView(ctx, `${n.id}:1`)).front).toBe('[...] b')
+
+    const row = await ctx.db.cardState.get(`${n.id}:1`)
+    if (!row) throw new Error('missing row')
+    await ctx.db.cardState.update(`${n.id}:1`, { memory: { ...row.memory, lapses: 8 } })
+    const leechView = await getCardView(ctx, `${n.id}:1`)
+    expect(leechView.lapses).toBe(8)
+    expect(leechView.isLeech).toBe(true)
   })
 
   it('erros: inexistente e inativo', async () => {

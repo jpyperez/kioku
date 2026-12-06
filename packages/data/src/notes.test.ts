@@ -4,7 +4,15 @@ import { schedulerFor } from './cards'
 import { LOCAL_USER_ID } from './ctx'
 import { createDeck, deleteDeck } from './decks'
 import { DataError } from './errors'
-import { createNote, deleteNote, getNote, listNotes, type NoteInput, updateNote } from './notes'
+import {
+  convertDeckBasicToTwoWay,
+  createNote,
+  deleteNote,
+  getNote,
+  listNotes,
+  type NoteInput,
+  updateNote,
+} from './notes'
 import { getSettings } from './settings'
 import { createTestCtx } from './test-utils'
 
@@ -298,5 +306,42 @@ describe('deleteNote / getNote / listNotes', () => {
     // atualizar `a` não muda a ordem (createdAt)
     await updateNote(ctx, a.id, { back: 'novo' })
     expect((await listNotes(ctx, deck.id)).map((n) => n.id)).toEqual([a.id, c.id])
+  })
+})
+
+describe('convertDeckBasicToTwoWay', () => {
+  it('converte apenas notas basico vivas do baralho, preservando cartão 0 e criando cartão 1', async () => {
+    const { ctx, deck, input, rows } = await setup()
+    const other = await createDeck(ctx, 'Outro')
+    const b1 = await createNote(ctx, input({ front: 'あ', back: 'a' }))
+    const b2 = await createNote(ctx, input({ front: 'い', back: 'i' }))
+    const del = await createNote(ctx, input({ front: 'apagada', back: 'x' }))
+    await deleteNote(ctx, del.id)
+    const cloze = await createNote(ctx, input({ type: 'lacuna', front: '{{c1::う}}', back: '' }))
+    const otherNote = await createNote(ctx, input({ deckId: other.id, front: 'k', back: 'v' }))
+
+    // Simula cartão :0 já estudado antes da conversão
+    const r0Before = (await rows(b1.id))[0]
+    if (!r0Before) throw new Error('missing row')
+    await ctx.db.cardState.update(r0Before.id, { isNew: false, due: ctx.now() + 86_400_000 })
+
+    ctx.advance(5000)
+    const count = await convertDeckBasicToTwoWay(ctx, deck.id)
+    expect(count).toBe(2)
+
+    expect((await getNote(ctx, b1.id))?.type).toBe('ida_e_volta')
+    expect((await getNote(ctx, b2.id))?.type).toBe('ida_e_volta')
+    expect((await getNote(ctx, cloze.id))?.type).toBe('lacuna')
+    expect((await getNote(ctx, otherNote.id))?.type).toBe('basico')
+
+    const b1Rows = await rows(b1.id)
+    expect(b1Rows).toHaveLength(2)
+    expect(b1Rows[0]?.isNew).toBe(false)
+    expect(b1Rows[1]?.id).toBe(`${b1.id}:1`)
+    expect(b1Rows[1]?.isNew).toBe(true)
+    expect(b1Rows[1]?.active).toBe(true)
+
+    // Segunda execução não converte mais nada
+    expect(await convertDeckBasicToTwoWay(ctx, deck.id)).toBe(0)
   })
 })

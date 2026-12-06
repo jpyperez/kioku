@@ -1,4 +1,4 @@
-import { cardStage, type Rating } from '@kioku/core'
+import { cardStage, type Rating, type ScratchpadMode } from '@kioku/core'
 import {
   DataError,
   getCardView,
@@ -12,10 +12,15 @@ import { ctx } from '../../data/app-data'
 
 export interface CardView {
   cardId: string
+  noteId: string
+  ordinal: number
   front: string
   back: string
   deckId: string
   isNew: boolean
+  lapses: number
+  isLeech: boolean
+  scratchpad: ScratchpadMode
   /** Nota que o usuário acabou de dar ao cartão anterior desta rodada (só retorno visual). */
   previousRating?: Rating | undefined
 }
@@ -209,5 +214,25 @@ export function useReviewSession(
     [finishCurrent, showNext],
   )
 
-  return { state, reveal, rate }
+  const reloadCurrent = useCallback(async () => {
+    const item = current.current
+    if (!item) return
+    try {
+      const v = await getCardView(ctx, item.cardId)
+      setState((prev) => {
+        if (prev.status !== 'asking' && prev.status !== 'answered') return prev
+        if (prev.card.cardId !== item.cardId) return prev
+        return {
+          ...prev,
+          card: { cardId: item.cardId, ...v, previousRating: prev.card.previousRating },
+        }
+      })
+    } catch (e) {
+      if (!isGone(e)) throw e
+      finishCurrent()
+      await showNext()
+    }
+  }, [finishCurrent, showNext])
+
+  return { state, reveal, rate, reloadCurrent }
 }

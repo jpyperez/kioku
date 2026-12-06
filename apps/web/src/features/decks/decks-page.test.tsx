@@ -128,4 +128,32 @@ describe('DecksPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(await screen.findByRole('heading', { level: 1, name: 'Inglês' })).toBeInTheDocument()
   })
+
+  it('configura o modo de rascunho no baralho pelo menu', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/baralhos')
+    await createDeck(ctx, 'Hiragana')
+    await user.click(await screen.findByRole('button', { name: t.decks.actionsFor('Hiragana') }))
+    await user.click(await screen.findByRole('menuitem', { name: t.decks.scratchpad }))
+    const dlg = await screen.findByRole('dialog')
+    await user.click(within(dlg).getByRole('button', { name: t.decks.scratchpadModes.reverse }))
+    await waitFor(async () => expect((await listDecks(ctx))[0]?.scratchpad).toBe('reverse'))
+    expect(await screen.findByText(t.decks.scratchpadSaved)).toBeInTheDocument()
+  })
+
+  it('converte notas básicas do baralho em Ida e volta com confirmação', async () => {
+    const user = userEvent.setup()
+    const { ctx } = renderApp('/baralhos')
+    const deck = await createDeck(ctx, 'Hiragana')
+    await createNote(ctx, { deckId: deck.id, type: 'basico', front: 'あ', back: 'a', tags: [] })
+    await createNote(ctx, { deckId: deck.id, type: 'basico', front: 'い', back: 'i', tags: [] })
+    await user.click(await screen.findByRole('button', { name: t.decks.actionsFor('Hiragana') }))
+    await user.click(await screen.findByRole('menuitem', { name: t.decks.convertTwoWay }))
+    const dlg = await screen.findByRole('alertdialog')
+    await user.click(within(dlg).getByRole('button', { name: t.decks.convertTwoWayConfirm }))
+    await waitFor(async () =>
+      expect((await listNotes(ctx, deck.id)).every((n) => n.type === 'ida_e_volta')).toBe(true),
+    )
+    expect(await screen.findByText(t.decks.convertTwoWayDone(2))).toBeInTheDocument()
+  })
 })

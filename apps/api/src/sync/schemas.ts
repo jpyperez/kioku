@@ -24,6 +24,7 @@ const deck = z.strictObject({
   name: safeString(LIMITS.deckName),
   // Ausente em clientes antigos (PWA ainda sem atualizar): vale como "nunca ordenado".
   position: int4.nullable().optional(),
+  scratchpad: z.enum(['off', 'reverse', 'always']).nullable().optional(),
   updatedAt: ms,
   deletedAt: ms.nullable(),
 })

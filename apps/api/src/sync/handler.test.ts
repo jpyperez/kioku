@@ -34,6 +34,7 @@ const deck = (id: string, over: Partial<Wire<Deck>> = {}): Wire<Deck> => ({
   id,
   name: `Baralho ${id}`,
   position: null,
+  scratchpad: null,
   updatedAt: 1_000,
   deletedAt: null,
   ...over,
@@ -194,6 +195,20 @@ describe('POST /api/sync', () => {
     const pulled = await sync(u1, 0)
     const byId = Object.fromEntries(pulled.changes.decks.map((d) => [d.id, d.position]))
     expect(byId).toEqual({ d1: 2, d2: 0, d3: null })
+  })
+
+  it('rascunho do baralho vai e volta; cliente antigo (sem scratchpad) vale como nulo', async () => {
+    const { asUser } = await createTestApp()
+    const u1 = asUser('u1')
+    await sync(u1, 0, {
+      decks: [deck('d1', { scratchpad: 'reverse' }), deck('d2', { scratchpad: 'always' })],
+    })
+    const { scratchpad: _omitida, ...antigo } = deck('d3')
+    const res = await post(u1, { cursor: 0, changes: { ...empty(), decks: [antigo] } })
+    expect(res.status).toBe(200)
+    const pulled = await sync(u1, 0)
+    const byId = Object.fromEntries(pulled.changes.decks.map((d) => [d.id, d.scratchpad]))
+    expect(byId).toEqual({ d1: 'reverse', d2: 'always', d3: null })
   })
 
   it('posição inválida é recusada com 400', async () => {

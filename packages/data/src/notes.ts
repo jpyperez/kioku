@@ -118,6 +118,27 @@ export async function deleteNote(ctx: Ctx, id: string): Promise<void> {
   })
 }
 
+/**
+ * Converte todas as notas `basico` vivas do baralho para `ida_e_volta`.
+ * Preserva integralmente o histórico FSRS do cartão `0` e cria o cartão `1` (volta).
+ */
+export async function convertDeckBasicToTwoWay(ctx: Ctx, deckId: string): Promise<number> {
+  return ctx.db.transaction('rw', noteWriteTables(ctx), async () => {
+    await assertLiveDeck(ctx, deckId)
+    const now = ctx.now()
+    const notes = await ctx.db.notes.where('deckId').equals(deckId).toArray()
+    let converted = 0
+    for (const note of notes) {
+      if (note.deletedAt !== null || note.type !== 'basico') continue
+      const updated: Note = { ...note, type: 'ida_e_volta', updatedAt: now }
+      await ctx.db.notes.put(updated)
+      await reconcileNoteCards(ctx, updated)
+      converted += 1
+    }
+    return converted
+  })
+}
+
 export async function getNote(ctx: Ctx, id: string): Promise<Note | undefined> {
   const note = await ctx.db.notes.get(id)
   return note && note.deletedAt === null ? note : undefined

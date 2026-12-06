@@ -1,7 +1,7 @@
-import { cardStage, matchesQuery } from '@kioku/core'
+import { cardStage, isLeech, matchesQuery } from '@kioku/core'
 import type { Ctx } from './ctx'
 
-export type SearchStatus = 'new' | 'learning' | 'learned' | 'due'
+export type SearchStatus = 'new' | 'learning' | 'learned' | 'due' | 'leech'
 
 export interface SearchEntry {
   noteId: string
@@ -48,6 +48,7 @@ export async function listSearchEntries(ctx: Ctx): Promise<SearchEntry[]> {
     if (seen.some((c) => cardStage(c.memory) === 'learning')) statuses.push('learning')
     if (seen.some((c) => cardStage(c.memory) === 'learned')) statuses.push('learned')
     if (seen.some((c) => c.due <= now)) statuses.push('due')
+    if (seen.some((c) => isLeech(c.memory))) statuses.push('leech')
     entries.push({
       noteId: n.id,
       deckId: n.deckId,

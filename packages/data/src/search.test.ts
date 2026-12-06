@@ -84,4 +84,30 @@ describe('filterSearchEntries / listSearchTags', () => {
     expect(filterSearchEntries(all, { query: '', status: 'new' })).toHaveLength(2)
     expect(listSearchTags(all)).toEqual(['geo', 'lit'])
   })
+
+  it('detecta e filtra notas difíceis (leech)', async () => {
+    const { ctx, a } = await setup()
+    const hard = await createNote(ctx, {
+      deckId: a.id,
+      type: 'basico',
+      front: 'シ',
+      back: 'shi',
+      tags: [],
+    })
+    await createNote(ctx, {
+      deckId: a.id,
+      type: 'basico',
+      front: 'あ',
+      back: 'a',
+      tags: [],
+    })
+    await reviewCard(ctx, `${hard.id}:0`, 3, 1000)
+    const row = await ctx.db.cardState.get(`${hard.id}:0`)
+    if (!row) throw new Error('missing row')
+    await ctx.db.cardState.update(`${hard.id}:0`, { memory: { ...row.memory, lapses: 8 } })
+    const all = await listSearchEntries(ctx)
+    const leeches = filterSearchEntries(all, { query: '', status: 'leech' })
+    expect(leeches.map((e) => e.noteId)).toEqual([hard.id])
+    expect(leeches[0]?.statuses).toContain('leech')
+  })
 })

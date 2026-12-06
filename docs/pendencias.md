@@ -57,3 +57,4 @@ Ordem combinada: **1)** o que dá para fazer e verificar aqui → **2)** enviar 
 ## Opcional / pós-MVP (sem data)
 - M4e: bottom sheets arrastáveis, voltar por gesto de borda, título grande que encolhe, conteúdo rolando por baixo da barra.
 - Imagens nos cartões (v1.1), convites por qualquer usuário, tempo real, swipe no mobile, i18n.
+- Técnicas de retenção complementares ao FSRS-6: acompanhar o roteiro em [docs/retencao.md](retencao.md).

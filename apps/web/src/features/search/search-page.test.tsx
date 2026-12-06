@@ -87,4 +87,21 @@ describe('SearchPage', () => {
     expect(await screen.findByRole('searchbox')).toHaveValue('acao')
     expect(await screen.findByText(t.search.results(1))).toBeInTheDocument()
   })
+
+  it('filtra pelo estado Difíceis (leech)', async () => {
+    const user = userEvent.setup()
+    const { ctx, n1 } = await setup()
+    const row = await ctx.db.cardState.get(`${n1.id}:0`)
+    if (!row) throw new Error('missing row')
+    await ctx.db.cardState.update(`${n1.id}:0`, {
+      isNew: false,
+      memory: { ...row.memory, lapses: 8 },
+    })
+    renderApp('/busca', ctx)
+    await screen.findByText(t.search.results(2))
+    await user.selectOptions(screen.getByLabelText(t.search.statusLabel), 'leech')
+    expect(await screen.findByText(t.search.results(1))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /França/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Ação/ })).toBeNull()
+  })
 })

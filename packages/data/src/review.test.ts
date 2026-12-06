@@ -134,6 +134,25 @@ describe('reviewCard', () => {
       const { dayMark } = await reviewCard(ctx, ids[0] as string, 3, 1000)
       expect(dayMark).not.toBeNull()
     })
+
+    it('irmão enterrado hoje não impede "zerou os vencidos"', async () => {
+      const { ctx, deck } = await setup({ target: 20, orClearDue: false })
+      const note = await createNote(ctx, {
+        deckId: deck.id,
+        type: 'ida_e_volta',
+        front: 'あ',
+        back: 'a',
+        tags: [],
+      })
+      const c0 = `${note.id}:0`
+      const c1 = `${note.id}:1`
+      await reviewCard(ctx, c0, 3, 1000)
+      await reviewCard(ctx, c1, 3, 1000)
+      ctx.advance(60 * DAY)
+      await saveSettings(ctx, { dailyGoal: { target: 20, orClearDue: true } })
+      const { dayMark } = await reviewCard(ctx, c0, 3, 1000)
+      expect(dayMark).not.toBeNull()
+    })
   })
 
   it('(anti-objetivo) a nota dada não influencia DayMark nem studyDay', async () => {

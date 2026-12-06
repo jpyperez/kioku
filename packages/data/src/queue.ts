@@ -1,4 +1,14 @@
-import { formatInterval, previewIntervals, type Rating, renderCard, toStudyDay } from '@kioku/core'
+import {
+  formatInterval,
+  isLeech,
+  noteIdOfCard,
+  previewIntervals,
+  type Rating,
+  type ReviewLog,
+  renderCard,
+  type ScratchpadMode,
+  toStudyDay,
+} from '@kioku/core'
 import { schedulerFor } from './cards'
 import type { Ctx } from './ctx'
 import type { CardStateRow } from './db'
@@ -12,6 +22,38 @@ export interface QueueItem {
   ordinal: number
   isNew: boolean
   due: number
+}
+
+/** Mapa `noteId → Set<cardId>` dos cartões já revisados hoje. */
+export function reviewedNotesMap(todaysLogs: readonly ReviewLog[]): Map<string, Set<string>> {
+  const byNote = new Map<string, Set<string>>()
+  for (const log of todaysLogs) {
+    const noteId = noteIdOfCard(log.cardId)
+    let cards = byNote.get(noteId)
+    if (!cards) {
+      cards = new Set()
+      byNote.set(noteId, cards)
+    }
+    cards.add(log.cardId)
+  }
+  return byNote
+}
+
+/**
+ * Verdadeiro quando outro cartão da mesma nota já foi revisado hoje.
+ * O próprio cartão revisado hoje (ex.: em aprendizado após "Errei") nunca é enterrado.
+ */
+export function isBuriedBySibling(
+  cardId: string,
+  noteId: string,
+  reviewedToday: ReadonlyMap<string, ReadonlySet<string>>,
+): boolean {
+  const cards = reviewedToday.get(noteId)
+  if (!cards) return false
+  for (const id of cards) {
+    if (id !== cardId) return true
+  }
+  return false
 }
 
 /** Orçamento de novos que sobra hoje (global): newPerDay − cartões cuja 1ª revisão foi hoje. */
@@ -51,11 +93,15 @@ export async function getQueue(
   opts: { deckId?: string; random?: () => number; more?: boolean } = {},
 ): Promise<QueueItem[]> {
   const now = ctx.now()
-  const [rows, notes, decks] = await Promise.all([
+  const settings = await getSettings(ctx)
+  const studyDay = toStudyDay(now, settings.timezone, settings.dayRolloverHour)
+  const [rows, notes, decks, todaysLogs] = await Promise.all([
     ctx.db.cardState.toArray(),
     ctx.db.notes.toArray(),
     ctx.db.decks.toArray(),
+    ctx.db.reviewLogs.where('studyDay').equals(studyDay).toArray(),
   ])
+  const reviewedToday = reviewedNotesMap(todaysLogs)
   const liveDecks = new Set(decks.filter((d) => d.deletedAt === null).map((d) => d.id))
   const liveNotes = new Map(notes.filter((n) => n.deletedAt === null).map((n) => [n.id, n]))
   const usable = rows.filter(
@@ -63,6 +109,7 @@ export async function getQueue(
       r.active &&
       liveNotes.has(r.noteId) &&
       liveDecks.has(r.deckId) &&
+      !isBuriedBySibling(r.id, r.noteId, reviewedToday) &&
       (opts.deckId === undefined || r.deckId === opts.deckId),
   )
   const item = (r: CardStateRow): QueueItem => ({
@@ -73,19 +120,33 @@ export async function getQueue(
     isNew: r.isNew,
     due: r.due,
   })
-  const due = usable
+  const usedNotes = new Set<string>()
+  const sortedDue = usable
     .filter((r) => !r.isNew && r.due <= now)
     .sort((a, b) => a.due - b.due || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const due: CardStateRow[] = []
+  for (const r of sortedDue) {
+    if (usedNotes.has(r.noteId)) continue
+    usedNotes.add(r.noteId)
+    due.push(r)
+  }
   // `more`: o usuário quer passar do limite do dia; entra mais um lote de newPerDay novos.
-  const budget = (await newBudgetLeft(ctx)) + (opts.more ? (await getSettings(ctx)).newPerDay : 0)
+  const budget = (await newBudgetLeft(ctx)) + (opts.more ? settings.newPerDay : 0)
   const created = (r: CardStateRow) => liveNotes.get(r.noteId)?.createdAt ?? 0
   const newCards = usable
-    .filter((r) => r.isNew)
+    .filter((r) => r.isNew && !usedNotes.has(r.noteId))
     .sort(
       (a, b) =>
         created(a) - created(b) || a.noteId.localeCompare(b.noteId) || a.ordinal - b.ordinal,
     )
-  const fresh = shuffled(newCards, opts.random ?? Math.random).slice(0, budget)
+  const shuffledNew = shuffled(newCards, opts.random ?? Math.random)
+  const fresh: CardStateRow[] = []
+  for (const r of shuffledNew) {
+    if (fresh.length >= budget) break
+    if (usedNotes.has(r.noteId)) continue
+    usedNotes.add(r.noteId)
+    fresh.push(r)
+  }
   return [...due, ...fresh].map(item)
 }
 
@@ -99,14 +160,37 @@ async function activeCard(ctx: Ctx, cardId: string): Promise<CardStateRow> {
 export async function getCardView(
   ctx: Ctx,
   cardId: string,
-): Promise<{ front: string; back: string; deckId: string; isNew: boolean }> {
+): Promise<{
+  noteId: string
+  ordinal: number
+  front: string
+  back: string
+  deckId: string
+  isNew: boolean
+  lapses: number
+  isLeech: boolean
+  scratchpad: ScratchpadMode
+}> {
   const row = await activeCard(ctx, cardId)
-  const note = await ctx.db.notes.get(row.noteId)
+  const [note, deck] = await Promise.all([
+    ctx.db.notes.get(row.noteId),
+    ctx.db.decks.get(row.deckId),
+  ])
   if (!note || note.deletedAt !== null) {
     throw new DataError('card_inactive', 'Este cartão não está mais ativo.')
   }
   const { front, back } = renderCard(note, row.ordinal)
-  return { front, back, deckId: row.deckId, isNew: row.isNew }
+  return {
+    noteId: row.noteId,
+    ordinal: row.ordinal,
+    front,
+    back,
+    deckId: row.deckId,
+    isNew: row.isNew,
+    lapses: row.memory.lapses,
+    isLeech: isLeech(row.memory),
+    scratchpad: deck?.scratchpad ?? 'off',
+  }
 }
 
 export async function previewCardIntervals(

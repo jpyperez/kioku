@@ -10,7 +10,7 @@ import { useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
 import { TextField } from '../../ui/text-field'
 
-const STATUSES: SearchStatus[] = ['due', 'new', 'learning', 'learned']
+const STATUSES: SearchStatus[] = ['due', 'new', 'learning', 'learned', 'leech']
 
 const selectClass =
   'min-h-11 rounded-control border border-line bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus'

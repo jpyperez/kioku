@@ -1,7 +1,7 @@
 import { cardStage, countReviews, type DailyGoal, type StudyDay, toStudyDay } from '@kioku/core'
 import type { Ctx } from './ctx'
 import { compareDecks } from './decks'
-import { newBudgetLeft } from './queue'
+import { isBuriedBySibling, newBudgetLeft, reviewedNotesMap } from './queue'
 import { getSettings } from './settings'
 
 export interface DeckCounts {
@@ -38,19 +38,30 @@ const RECENT_LOGS = 200
 
 export async function getDeckCounts(ctx: Ctx): Promise<DeckCounts[]> {
   const now = ctx.now()
-  const [decks, rows, notes] = await Promise.all([
+  const settings = await getSettings(ctx)
+  const studyDay = toStudyDay(now, settings.timezone, settings.dayRolloverHour)
+  const [decks, rows, notes, todaysLogs] = await Promise.all([
     ctx.db.decks.toArray(),
     ctx.db.cardState.toArray(),
     ctx.db.notes.toArray(),
+    ctx.db.reviewLogs.where('studyDay').equals(studyDay).toArray(),
   ])
+  const reviewedToday = reviewedNotesMap(todaysLogs)
   const liveNotes = new Set(notes.filter((n) => n.deletedAt === null).map((n) => n.id))
   const live = decks.filter((d) => d.deletedAt === null).sort(compareDecks)
   return live.map((d) => {
     const mine = rows.filter((r) => r.deckId === d.id && r.active && liveNotes.has(r.noteId))
+    const dueNotes = new Set(
+      mine
+        .filter(
+          (r) => !r.isNew && r.due <= now && !isBuriedBySibling(r.id, r.noteId, reviewedToday),
+        )
+        .map((r) => r.noteId),
+    )
     return {
       deckId: d.id,
       name: d.name,
-      due: mine.filter((r) => !r.isNew && r.due <= now).length,
+      due: dueNotes.size,
       newCards: mine.filter((r) => r.isNew).length,
       total: mine.length,
       learning: mine.filter((r) => !r.isNew && cardStage(r.memory) === 'learning').length,

@@ -36,6 +36,13 @@
       "when": 1796239389806,
       "tag": "0004_elite_pretty_boy",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796597206070,
+      "tag": "0005_deck_scratchpad",
+      "breakpoints": true
     }
   ]
 }

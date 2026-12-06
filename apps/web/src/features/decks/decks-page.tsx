@@ -1,18 +1,22 @@
+import type { ScratchpadMode } from '@kioku/core'
 import {
+  convertDeckBasicToTwoWay,
   createDeck,
   deleteDeck,
   exportCsv,
   getDeckCounts,
+  listDecks,
   listNotes,
   renameDeck,
   reorderDecks,
+  setDeckScratchpad,
 } from '@kioku/data'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ctx, useLiveData } from '../../data/app-data'
 import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
-import { ConfirmDialog } from '../../ui/dialog'
+import { ConfirmDialog, Dialog } from '../../ui/dialog'
 import { downloadText } from '../../ui/download'
 import { Menu, MenuItem } from '../../ui/menu'
 import { SortableList } from '../../ui/sortable-list'
@@ -25,23 +29,28 @@ interface Row {
   name: string
   due: number
   notes: number
+  scratchpad: ScratchpadMode
 }
 
 async function loadRows(c: typeof ctx): Promise<Row[]> {
-  const counts = await getDeckCounts(c)
+  const [counts, decks] = await Promise.all([getDeckCounts(c), listDecks(c)])
+  const modeById = new Map(decks.map((d) => [d.id, d.scratchpad ?? 'off']))
   return Promise.all(
     counts.map(async (d) => ({
       deckId: d.deckId,
       name: d.name,
       due: d.due,
       notes: (await listNotes(c, d.deckId)).length,
+      scratchpad: modeById.get(d.deckId) ?? 'off',
     })),
   )
 }
 
-type Dialog =
+type DialogState =
   | { kind: 'create' }
   | { kind: 'rename'; row: Row }
+  | { kind: 'scratchpad'; row: Row }
+  | { kind: 'convert'; row: Row }
   | { kind: 'delete'; row: Row }
   | { kind: 'import'; row: Row }
   | null
@@ -56,7 +65,7 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
   const navigate = useNavigate()
   const toast = useToast()
   const rows = useLiveData(loadRows)
-  const [dialog, setDialog] = useState<Dialog>(initialCreate ? { kind: 'create' } : null)
+  const [dialog, setDialog] = useState<DialogState>(initialCreate ? { kind: 'create' } : null)
   const close = () => {
     if (dialog?.kind === 'create') onCreateClosed?.()
     setDialog(null)
@@ -127,6 +136,12 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
                 <MenuItem onSelect={() => setDialog({ kind: 'rename', row })}>
                   {t.decks.rename}
                 </MenuItem>
+                <MenuItem onSelect={() => setDialog({ kind: 'scratchpad', row })}>
+                  {t.decks.scratchpad}
+                </MenuItem>
+                <MenuItem onSelect={() => setDialog({ kind: 'convert', row })}>
+                  {t.decks.convertTwoWay}
+                </MenuItem>
                 <MenuItem onSelect={() => setDialog({ kind: 'import', row })}>
                   {t.decks.importCsv}
                 </MenuItem>
@@ -168,6 +183,44 @@ export function DecksPage({ initialCreate = false, onCreateClosed }: DecksPagePr
           onImported={() =>
             void navigate({ to: '/baralhos/$deckId', params: { deckId: dialog.row.deckId } })
           }
+        />
+      ) : null}
+      {dialog?.kind === 'scratchpad' ? (
+        <Dialog
+          open
+          onOpenChange={(o) => !o && close()}
+          title={t.decks.scratchpadTitle}
+          description={t.decks.scratchpadDescription}
+        >
+          <div className="flex flex-col gap-2">
+            {(['off', 'reverse', 'always'] as const).map((mode) => (
+              <Button
+                key={mode}
+                variant={dialog.row.scratchpad === mode ? 'primary' : 'secondary'}
+                onClick={async () => {
+                  await setDeckScratchpad(ctx, dialog.row.deckId, mode)
+                  toast(t.decks.scratchpadSaved)
+                  close()
+                }}
+              >
+                {t.decks.scratchpadModes[mode]}
+              </Button>
+            ))}
+          </div>
+        </Dialog>
+      ) : null}
+      {dialog?.kind === 'convert' ? (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && close()}
+          title={t.decks.convertTwoWayTitle}
+          description={t.decks.convertTwoWayBody(dialog.row.name)}
+          confirmLabel={t.decks.convertTwoWayConfirm}
+          tone="primary"
+          onConfirm={async () => {
+            const count = await convertDeckBasicToTwoWay(ctx, dialog.row.deckId)
+            toast(t.decks.convertTwoWayDone(count))
+          }}
         />
       ) : null}
       {dialog?.kind === 'delete' ? (

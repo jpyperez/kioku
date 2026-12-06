@@ -48,6 +48,12 @@ export function cardStage(mem: CardMemory): CardStage {
   return mem.state === State.Review ? 'learned' : 'learning'
 }
 
+export const LEECH_THRESHOLD = 8
+
+export function isLeech(mem: Pick<CardMemory, 'lapses'>, threshold = LEECH_THRESHOLD): boolean {
+  return mem.lapses >= threshold
+}
+
 export function newCardMemory(createdAt: number): CardMemory {
   return createEmptyCard(new Date(createdAt))
 }

@@ -104,14 +104,17 @@ describe('estudo sem cabeça de ponta a ponta', () => {
     //    e os novos restantes (lacunas) só entram agora.
     ctx.advance(DAY)
     const next = await getQueue(ctx)
-    const firstNew = next.findIndex((q) => q.isNew)
+    const rawFirstNew = next.findIndex((q) => q.isNew)
+    const firstNew = rawFirstNew === -1 ? next.length : rawFirstNew
     const dueIds = next.slice(0, firstNew).map((q) => q.cardId)
-    expect(firstNew).toBeGreaterThan(0)
+    const dueNotes = new Set(next.slice(0, firstNew).map((q) => q.noteId))
+    const expectedNew = [both.id, cloze.id].filter((id) => !dueNotes.has(id)).length
+    expect(dueIds.length).toBeGreaterThan(0)
     expect(dueIds).toContain(againId)
-    expect(next.slice(firstNew).every((q) => q.isNew)).toBe(true)
-    // Restam 2 novos no baralho (3 já foram estudados): entram os dois, em qualquer ordem.
-    expect(next.slice(firstNew)).toHaveLength(2)
-    expect(next.slice(firstNew).every((q) => q.isNew)).toBe(true)
+    // Irmãos novos cuja nota já tem cartão vencido hoje ficam enterrados (sibling burying).
+    expect(next.slice(firstNew)).toHaveLength(expectedNew)
+    expect(next.slice(firstNew).every((q) => q.isNew && !dueNotes.has(q.noteId))).toBe(true)
+    expect(new Set(next.map((q) => q.noteId)).size).toBe(next.length)
     expect((await getTodaySummary(ctx)).reviewedToday).toBe(0)
 
     // 4. Backup → banco novo → importação → reconstrução: cardState idêntico; reimportar não muda nada.

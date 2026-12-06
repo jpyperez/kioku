@@ -244,9 +244,22 @@ export function NoteEditor({
     </div>
   )
 
+  function goBack() {
+    if (backToSearch) router.history.back()
+    else if (deckId) void navigate({ to: '/baralhos/$deckId', params: { deckId } })
+    else void navigate({ to: '/baralhos' })
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
-      <h1 className="font-content text-2xl font-semibold">{title}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="font-content text-2xl font-semibold">{title}</h1>
+        {noteId ? (
+          <Button variant="secondary" onClick={goBack}>
+            {t.editor.backNav}
+          </Button>
+        ) : null}
+      </div>
 
       <div role="tablist" className="flex gap-2 md:hidden">
         {(['write', 'preview'] as const).map((k) => (

@@ -7,11 +7,25 @@ export type { Ctx } from './ctx'
 export { LOCAL_USER_ID } from './ctx'
 export type { CardStateRow } from './db'
 export { KiokuDb } from './db'
-export { createDeck, deleteDeck, listDecks, renameDeck, reorderDecks } from './decks'
+export {
+  createDeck,
+  deleteDeck,
+  listDecks,
+  renameDeck,
+  reorderDecks,
+  setDeckScratchpad,
+} from './decks'
 export type { DataErrorCode } from './errors'
 export { DataError } from './errors'
 export type { NoteInput } from './notes'
-export { createNote, deleteNote, getNote, listNotes, updateNote } from './notes'
+export {
+  convertDeckBasicToTwoWay,
+  createNote,
+  deleteNote,
+  getNote,
+  listNotes,
+  updateNote,
+} from './notes'
 export { observe, observeDeckCounts, observeDecks, observeTodaySummary } from './observe'
 export type { OutboxRow } from './outbox'
 export { ackOutbox, captureSuppressed, enqueueAll, listOutbox } from './outbox'

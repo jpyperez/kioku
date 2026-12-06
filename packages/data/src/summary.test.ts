@@ -97,6 +97,24 @@ describe('getDeckCounts', () => {
     await deleteDeck(ctx, a.id)
     expect(await getDeckCounts(ctx)).toEqual([])
   })
+
+  it('sibling burying: irmãos vencidos da mesma nota contam 1 vencido e 0 após revisar um hoje', async () => {
+    const { ctx } = await setup()
+    const a = await createDeck(ctx, 'A')
+    const n = await createNote(ctx, {
+      deckId: a.id,
+      type: 'ida_e_volta',
+      front: 'あ',
+      back: 'a',
+      tags: [],
+    })
+    await ctx.db.cardState.update(`${n.id}:0`, { isNew: false, due: ctx.now() - 1000 })
+    await ctx.db.cardState.update(`${n.id}:1`, { isNew: false, due: ctx.now() - 1000 })
+    expect((await getDeckCounts(ctx))[0]?.due).toBe(1)
+
+    await reviewCard(ctx, `${n.id}:0`, 3, 1000)
+    expect((await getDeckCounts(ctx))[0]?.due).toBe(0)
+  })
 })
 
 describe('getTodaySummary', () => {

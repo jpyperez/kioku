@@ -95,3 +95,22 @@ export function EasyIcon(props: IconProps) {
     </Svg>
   )
 }
+
+/** Editar: lápis discreto. */
+export function EditIcon(props: IconProps) {
+  return (
+    <Svg className="size-5" {...props}>
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      <path d="M14 6l4 4" />
+    </Svg>
+  )
+}
+
+/** Rascunho: rabisco com caneta. */
+export function DrawIcon(props: IconProps) {
+  return (
+    <Svg className="size-5" {...props}>
+      <path d="M4 17c2-4 5-4 6 0s4 4 6-2 3-7 4-9" />
+    </Svg>
+  )
+}

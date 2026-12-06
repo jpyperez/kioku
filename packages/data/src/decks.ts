@@ -1,4 +1,4 @@
-import { type Deck, isWellFormedText, LIMITS, newId } from '@kioku/core'
+import { type Deck, isWellFormedText, LIMITS, newId, type ScratchpadMode } from '@kioku/core'
 import { noteWriteTables, reconcileNoteCards } from './cards'
 import { type Ctx, LOCAL_USER_ID } from './ctx'
 import { DataError } from './errors'
@@ -45,6 +45,7 @@ export async function createDeck(ctx: Ctx, name: string): Promise<Deck> {
       userId: LOCAL_USER_ID,
       name: validated,
       position: last + 1,
+      scratchpad: null,
       updatedAt: ctx.now(),
       deletedAt: null,
     }
@@ -108,5 +109,17 @@ export async function reorderDecks(ctx: Ctx, orderedIds: string[]): Promise<void
     for (const [position, d] of ordered.entries()) {
       if (d.position !== position) await ctx.db.decks.put({ ...d, position, updatedAt: now })
     }
+  })
+}
+
+export async function setDeckScratchpad(
+  ctx: Ctx,
+  id: string,
+  scratchpad: ScratchpadMode,
+): Promise<Deck> {
+  return ctx.db.transaction('rw', ctx.db.decks, async () => {
+    const deck: Deck = { ...(await liveDeck(ctx, id)), scratchpad, updatedAt: ctx.now() }
+    await ctx.db.decks.put(deck)
+    return deck
   })
 }

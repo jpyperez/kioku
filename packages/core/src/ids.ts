@@ -11,3 +11,8 @@ export function newId(): string {
 export function cardId(noteId: string, ordinal: number): string {
   return `${noteId}:${ordinal}`
 }
+
+export function noteIdOfCard(id: string): string {
+  const i = id.lastIndexOf(':')
+  return i === -1 ? id : id.slice(0, i)
+}

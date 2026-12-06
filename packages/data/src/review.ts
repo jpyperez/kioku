@@ -13,6 +13,7 @@ import {
 import { schedulerFor } from './cards'
 import { type Ctx, LOCAL_USER_ID } from './ctx'
 import { DataError } from './errors'
+import { isBuriedBySibling, reviewedNotesMap } from './queue'
 import { getSettings } from './settings'
 
 const RATINGS: readonly number[] = [1, 2, 3, 4]
@@ -66,11 +67,12 @@ export async function reviewCard(
     }
     const todays = await db.reviewLogs.where('studyDay').equals(studyDay).toArray()
     const reviewCount = countReviews(todays, studyDay)
+    const reviewedToday = reviewedNotesMap(todays)
     // Sem índice booleano (ver db.ts): faixa por `due` e filtro de active/isNew em memória.
     const stillDue = await db.cardState
       .where('due')
       .belowOrEqual(now)
-      .filter((r) => r.active && !r.isNew)
+      .filter((r) => r.active && !r.isNew && !isBuriedBySibling(r.id, r.noteId, reviewedToday))
       .count()
     if (!isGoalMet({ reviewCount, dueCleared: stillDue === 0 }, settings.dailyGoal)) {
       return { log, dayMark: null, memory }

@@ -1,6 +1,7 @@
 export type StudyDay = string // 'YYYY-MM-DD'
 export type Rating = 1 | 2 | 3 | 4 // Errei, Difícil, Bom, Fácil
 export type NoteType = 'basico' | 'ida_e_volta' | 'lacuna'
+export type ScratchpadMode = 'off' | 'reverse' | 'always'
 
 export interface Deck {
   id: string
@@ -11,6 +12,11 @@ export interface Deck {
    * anteriores à ordenação), vai depois dos ordenados.
    */
   position?: number | null | undefined
+  /**
+   * Rascunho na revisão: 'off' (desligado), 'reverse' (só na volta, ordinal 1) ou 'always'.
+   * Ausente ou `null`: desligado.
+   */
+  scratchpad?: ScratchpadMode | null | undefined
   updatedAt: number
   deletedAt: number | null
 }

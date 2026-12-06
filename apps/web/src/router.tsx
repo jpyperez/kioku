@@ -59,8 +59,10 @@ const newNoteRoute = createRoute({
 const noteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/nota/$noteId',
-  validateSearch: (s: Record<string, unknown>): { busca?: true } =>
-    s.busca === true || s.busca === 'true' ? { busca: true } : {},
+  validateSearch: (s: Record<string, unknown>): { busca?: true; revisao?: true } => ({
+    ...(s.busca === true || s.busca === 'true' ? { busca: true as const } : {}),
+    ...(s.revisao === true || s.revisao === 'true' ? { revisao: true as const } : {}),
+  }),
   component: EditNotePage,
 })
 const reviewRoute = createRoute({
@@ -82,7 +84,7 @@ const searchRoute = createRoute({
   path: '/busca',
   validateSearch: (s: Record<string, unknown>): SearchParams => {
     const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
-    const estado = ['new', 'learning', 'learned', 'due'].includes(s.estado as string)
+    const estado = ['new', 'learning', 'learned', 'due', 'leech'].includes(s.estado as string)
       ? (s.estado as SearchParams['estado'])
       : undefined
     return {
@@ -139,8 +141,8 @@ function NewNotePage() {
 
 function EditNotePage() {
   const { noteId } = noteRoute.useParams()
-  const { busca } = noteRoute.useSearch()
-  return <NoteEditor noteId={noteId} backToSearch={busca === true} />
+  const { busca, revisao } = noteRoute.useSearch()
+  return <NoteEditor noteId={noteId} backToSearch={busca === true || revisao === true} />
 }
 
 function SearchRoute() {

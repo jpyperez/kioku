@@ -1,15 +1,20 @@
 import type { Rating } from '@kioku/core'
-import { listDecks } from '@kioku/data'
+import { getNote, listDecks, updateNote } from '@kioku/data'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect } from 'react'
-import { useLiveData } from '../../data/app-data'
+import { useEffect, useState } from 'react'
+import { ctx, useLiveData } from '../../data/app-data'
+import { messageOf } from '../../data/messages'
 import { RichText } from '../../rich-text/rich-text'
 import { t } from '../../strings/pt-BR'
 import { Button, buttonClass } from '../../ui/button'
-import { CloseIcon } from '../../ui/icons'
+import { Dialog } from '../../ui/dialog'
+import { CloseIcon, DrawIcon, EditIcon } from '../../ui/icons'
+import { TextField } from '../../ui/text-field'
+import { useToast } from '../../ui/toast'
 import { cardTextClass, cardTextSize } from './card-text-size'
 import { GradeButtons } from './grade-buttons'
 import { LastRatingBadge } from './last-rating-badge'
+import { Scratchpad } from './scratchpad'
 import { SessionEnd } from './session-end'
 import { useReviewSession } from './use-review-session'
 
@@ -18,15 +23,127 @@ function isEditable(el: EventTarget | null): boolean {
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
 }
 
+function QuickEditDialog({
+  noteId,
+  onClose,
+  onSaved,
+}: {
+  noteId: string
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) {
+  const toast = useToast()
+  const [front, setFront] = useState('')
+  const [back, setBack] = useState('')
+  const [tags, setTags] = useState('')
+  const [isCloze, setIsCloze] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState<string | undefined>()
+
+  useEffect(() => {
+    let cancelled = false
+    void getNote(ctx, noteId).then((n) => {
+      if (cancelled || !n) return
+      setFront(n.front)
+      setBack(n.back)
+      setTags(n.tags.join(' '))
+      setIsCloze(n.type === 'lacuna')
+      setLoaded(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [noteId])
+
+  async function save() {
+    try {
+      await updateNote(ctx, noteId, {
+        front,
+        back,
+        tags: tags.split(/\s+/).filter(Boolean),
+      })
+      await onSaved()
+      toast(t.editor.saved)
+      onClose()
+    } catch (e) {
+      setError(messageOf(e))
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={t.editor.titleEdit}>
+      {loaded ? (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save()
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm text-ink-muted">
+            {isCloze ? t.editor.text : t.editor.front}
+            <textarea
+              rows={3}
+              value={front}
+              onChange={(e) => setFront(e.target.value)}
+              className="w-full rounded-control border border-line bg-surface p-2.5 font-content text-base text-ink focus-visible:outline-2 focus-visible:outline-focus"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-ink-muted">
+            {isCloze ? t.editor.extra : t.editor.back}
+            <textarea
+              rows={3}
+              value={back}
+              onChange={(e) => setBack(e.target.value)}
+              className="w-full rounded-control border border-line bg-surface p-2.5 font-content text-base text-ink focus-visible:outline-2 focus-visible:outline-focus"
+            />
+          </label>
+          <TextField label={t.editor.tags} value={tags} onChange={(e) => setTags(e.target.value)} />
+          {error ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" onClick={onClose}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" variant="primary">
+              {t.editor.save}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <p className="text-ink-muted">{t.common.loading}</p>
+      )}
+    </Dialog>
+  )
+}
+
 export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more?: boolean }) {
   const navigate = useNavigate()
-  const { state, reveal, rate } = useReviewSession(deckId, undefined, more)
+  const { state, reveal, rate, reloadCurrent } = useReviewSession(deckId, undefined, more)
   const decks = useLiveData(listDecks)
   const deckName = deckId ? (decks?.find((d) => d.id === deckId)?.name ?? '') : t.review.all
+  const [scratchOverride, setScratchOverride] = useState<{ cardId: string; open: boolean } | null>(
+    null,
+  )
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const activeCard =
+    state.status === 'asking' || state.status === 'answered' ? state.card : undefined
+  const defaultScratch = activeCard
+    ? activeCard.scratchpad === 'always' ||
+      (activeCard.scratchpad === 'reverse' && activeCard.ordinal === 1)
+    : false
+  const scratchOpen = activeCard
+    ? scratchOverride?.cardId === activeCard.cardId
+      ? scratchOverride.open
+      : defaultScratch
+    : false
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) return
+      if (editingNoteId || e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) return
       if (e.key === 'Escape') {
         void navigate({ to: '/' })
         return
@@ -44,7 +161,7 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navigate, reveal, rate])
+  }, [editingNoteId, navigate, reveal, rate])
 
   const progress =
     state.status === 'asking' || state.status === 'answered'
@@ -67,6 +184,31 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
           <span className="text-sm text-ink-muted">
             {t.review.progress(progress.index + 1, progress.total)}
           </span>
+        ) : null}
+        {state.status === 'asking' || state.status === 'answered' ? (
+          <>
+            <button
+              type="button"
+              aria-label={t.review.scratchpadToggle}
+              aria-pressed={scratchOpen}
+              onClick={() => setScratchOverride({ cardId: state.card.cardId, open: !scratchOpen })}
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-control focus-visible:outline-2 focus-visible:outline-focus ${
+                scratchOpen ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <DrawIcon />
+            </button>
+            {state.status === 'answered' ? (
+              <button
+                type="button"
+                aria-label={t.review.edit}
+                onClick={() => setEditingNoteId(state.card.noteId)}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                <EditIcon />
+              </button>
+            ) : null}
+          </>
         ) : null}
       </header>
       {progress ? (
@@ -122,8 +264,24 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
                     source={state.card.back}
                     className={cardTextClass(cardTextSize(state.card.back))}
                   />
+                  {state.card.isLeech ? (
+                    <div
+                      role="note"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface-raised px-3 py-2 text-sm text-ink-muted"
+                    >
+                      <span>{t.review.leechNotice(state.card.lapses)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingNoteId(state.card.noteId)}
+                        className="font-medium text-accent underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus"
+                      >
+                        {t.review.edit}
+                      </button>
+                    </div>
+                  ) : null}
                 </>
               ) : null}
+              {scratchOpen ? <Scratchpad key={state.card.cardId} /> : null}
             </div>
           </div>
           <div className="p-4 pb-[max(env(safe-area-inset-bottom),12px)]">
@@ -139,6 +297,13 @@ export function ReviewPage({ deckId, more }: { deckId?: string | undefined; more
             )}
           </div>
         </>
+      ) : null}
+      {editingNoteId ? (
+        <QuickEditDialog
+          noteId={editingNoteId}
+          onClose={() => setEditingNoteId(null)}
+          onSaved={reloadCurrent}
+        />
       ) : null}
     </div>
   )

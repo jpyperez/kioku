@@ -1,4 +1,4 @@
-import { createDeck, createNote } from '@kioku/data'
+import { createDeck, createNote, setDeckScratchpad } from '@kioku/data'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -211,5 +211,111 @@ describe('ReviewPage · selo da resposta anterior', () => {
     await user.click(await screen.findByRole('button', { name: new RegExp(t.review.grades[3]) }))
     await screen.findByText('い')
     expect(screen.getByTestId('last-rating-badge')).toHaveAttribute('aria-hidden', 'true')
+  })
+})
+
+describe('ReviewPage · edição rápida e leeches', () => {
+  it('botão de editar aparece só após revelar e atualiza o cartão sem sair da sessão', async () => {
+    const user = userEvent.setup()
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Japonês')
+    await createNote(ctx, {
+      deckId: deck.id,
+      type: 'basico',
+      front: 'シ',
+      back: 'shi',
+      tags: [],
+    })
+    const { router } = renderApp('/revisao', ctx)
+    await screen.findByText('シ')
+    expect(screen.queryByRole('button', { name: t.review.edit })).toBeNull()
+    await user.click(screen.getByRole('button', { name: t.review.show }))
+    await user.click(await screen.findByRole('button', { name: t.review.edit }))
+    expect(router.state.location.pathname).toBe('/revisao')
+    const front = await screen.findByLabelText(t.editor.front)
+    await user.clear(front)
+    await user.type(front, 'シ (shi)')
+    await user.click(screen.getByRole('button', { name: t.editor.save }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByText('シ (shi)')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/revisao')
+  })
+
+  it('mostra aviso de cartão difícil só depois de revelar quando lapses >= 8', async () => {
+    const user = userEvent.setup()
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Japonês')
+    const note = await createNote(ctx, {
+      deckId: deck.id,
+      type: 'basico',
+      front: 'ツ',
+      back: 'tsu',
+      tags: [],
+    })
+    const row = await ctx.db.cardState.get(`${note.id}:0`)
+    if (!row) throw new Error('missing row')
+    await ctx.db.cardState.update(`${note.id}:0`, { memory: { ...row.memory, lapses: 8 } })
+    renderApp('/revisao', ctx)
+    await screen.findByText('ツ')
+    expect(screen.queryByRole('note')).toBeNull()
+    await user.click(screen.getByRole('button', { name: t.review.show }))
+    const notice = await screen.findByRole('note')
+    expect(notice).toHaveTextContent(t.review.leechNotice(8))
+    expect(notice.querySelector('button')).not.toBeNull()
+  })
+})
+
+describe('ReviewPage · rascunho', () => {
+  it('modo reverse abre rascunho só no cartão de volta (ordinal 1) e mantém após revelar', async () => {
+    const user = userEvent.setup()
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Hiragana')
+    await setDeckScratchpad(ctx, deck.id, 'reverse')
+    const note = await createNote(ctx, {
+      deckId: deck.id,
+      type: 'ida_e_volta',
+      front: 'あ',
+      back: 'a',
+      tags: [],
+    })
+    // Simula cartão 0 já revisado para o próximo vencido ser o cartão 1 (volta).
+    await ctx.db.cardState.update(`${note.id}:0`, {
+      isNew: false,
+      due: ctx.now() + 86_400_000,
+    })
+    await ctx.db.cardState.update(`${note.id}:1`, {
+      isNew: false,
+      due: ctx.now() - 1000,
+    })
+    renderApp('/revisao', ctx)
+    expect(await screen.findByText('a')).toBeInTheDocument()
+    expect(screen.getByTestId('scratchpad')).toBeInTheDocument()
+
+    // Continua visível ao revelar a resposta para comparar
+    await user.click(screen.getByRole('button', { name: t.review.show }))
+    expect(await screen.findByText('あ')).toBeInTheDocument()
+    expect(screen.getByTestId('scratchpad')).toBeInTheDocument()
+  })
+
+  it('botão de rascunho abre e fecha manualmente quando o baralho está desligado', async () => {
+    const user = userEvent.setup()
+    const ctx = makeTestCtx()
+    const deck = await createDeck(ctx, 'Conceitos')
+    await createNote(ctx, {
+      deckId: deck.id,
+      type: 'basico',
+      front: 'ATP',
+      back: 'Energia',
+      tags: [],
+    })
+    renderApp('/revisao', ctx)
+    await screen.findByText('ATP')
+    expect(screen.queryByTestId('scratchpad')).toBeNull()
+
+    const toggle = screen.getByRole('button', { name: t.review.scratchpadToggle })
+    await user.click(toggle)
+    expect(screen.getByTestId('scratchpad')).toBeInTheDocument()
+    await user.click(toggle)
+    expect(screen.queryByTestId('scratchpad')).toBeNull()
   })
 })

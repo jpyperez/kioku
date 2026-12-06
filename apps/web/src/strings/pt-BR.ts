@@ -80,7 +80,13 @@ export const t = {
     allDecks: 'Todos os baralhos',
     allTags: 'Todas as etiquetas',
     allStatuses: 'Todos os estados',
-    status: { new: 'Novo', learning: 'Aprendendo', learned: 'Em revisão', due: 'Vencido' },
+    status: {
+      new: 'Novo',
+      learning: 'Aprendendo',
+      learned: 'Em revisão',
+      due: 'Vencido',
+      leech: 'Difíceis',
+    },
     results: (n: number) => `${n} ${n === 1 ? 'nota encontrada' : 'notas encontradas'}`,
     limited: (shown: number, total: number) => `Mostrando ${shown} de ${total} notas`,
     empty: 'Nenhuma nota encontrada.',
@@ -155,6 +161,26 @@ export const t = {
     stageLearning: 'Em aprendizado',
     stageNew: 'Novos',
     dueCount: (n: number) => `${n} ${n === 1 ? 'vencido' : 'vencidos'}`,
+    scratchpad: 'Rascunho na revisão',
+    scratchpadTitle: 'Rascunho na revisão',
+    scratchpadDescription: 'Escolha quando abrir a área para desenhar durante a revisão.',
+    scratchpadModes: {
+      off: 'Desligado',
+      reverse: 'Só na volta (verso → frente)',
+      always: 'Sempre',
+    },
+    scratchpadSaved: 'Rascunho atualizado',
+    convertTwoWay: 'Converter básicas em Ida e volta',
+    convertTwoWayTitle: 'Converter notas básicas?',
+    convertTwoWayBody: (name: string) =>
+      `As notas básicas de “${name}” passarão para Ida e volta, criando o cartão de resposta inversa e preservando o histórico atual.`,
+    convertTwoWayConfirm: 'Converter',
+    convertTwoWayDone: (n: number) =>
+      n === 0
+        ? 'Nenhuma nota básica para converter.'
+        : n === 1
+          ? '1 nota convertida para Ida e volta.'
+          : `${n} notas convertidas para Ida e volta.`,
   },
   editor: {
     titleNew: 'Nova nota',
@@ -188,6 +214,7 @@ export const t = {
       cloze: 'Lacuna',
     },
     notFound: 'Nota não encontrada.',
+    backNav: 'Voltar',
   },
   review: {
     title: 'Revisão',
@@ -206,6 +233,13 @@ export const t = {
     endSummary: (deck: string, n: number, duration: string) =>
       `${deck} · ${n} ${n === 1 ? 'cartão' : 'cartões'} · ${duration}`,
     saveError: 'Não foi possível gravar a nota. Tente de novo.',
+    edit: 'Editar nota',
+    leechNotice: (lapses: number) =>
+      `Cartão difícil (${lapses} erros) — vale simplificar ou anotar uma dica.`,
+    scratchpadToggle: 'Rascunho para desenhar',
+    scratchpadLabel: 'Área de rascunho para desenhar',
+    scratchpadUndo: 'Desfazer',
+    scratchpadClear: 'Limpar',
   },
   settings: {
     title: 'Ajustes',

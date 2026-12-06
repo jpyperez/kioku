@@ -1,4 +1,4 @@
-import type { DailyGoal, NoteType, Rating } from '@kioku/core'
+import type { DailyGoal, NoteType, Rating, ScratchpadMode } from '@kioku/core'
 import {
   bigint,
   boolean,
@@ -28,6 +28,7 @@ export const decks = pgTable(
     name: text('name').notNull(),
     // Ordem escolhida pelo usuário; nula nos baralhos anteriores à ordenação.
     position: integer('position'),
+    scratchpad: text('scratchpad').$type<ScratchpadMode>(),
     updatedAt: ms('updated_at').notNull(),
     deletedAt: ms('deleted_at'),
   },

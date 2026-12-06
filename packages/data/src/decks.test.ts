@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { createDeck, deleteDeck, listDecks, renameDeck, reorderDecks } from './decks'
+import {
+  createDeck,
+  deleteDeck,
+  listDecks,
+  renameDeck,
+  reorderDecks,
+  setDeckScratchpad,
+} from './decks'
 import { DataError } from './errors'
 import { createNote, getNote, listNotes } from './notes'
 import { createTestCtx } from './test-utils'
@@ -179,5 +186,25 @@ describe('ordem dos baralhos', () => {
     const b = await createDeck(ctx, 'B')
     await renameDeck(ctx, b.id, 'Beta')
     expect(await names(ctx)).toEqual(['A', 'Beta'])
+  })
+})
+
+describe('setDeckScratchpad', () => {
+  it('grava o modo de rascunho no baralho e atualiza updatedAt', async () => {
+    const ctx = createTestCtx()
+    const d = await createDeck(ctx, 'Hiragana')
+    ctx.advance(2000)
+    const updated = await setDeckScratchpad(ctx, d.id, 'reverse')
+    expect(updated.scratchpad).toBe('reverse')
+    expect(updated.updatedAt).toBe(ctx.now())
+    const [listed] = await listDecks(ctx)
+    expect(listed?.scratchpad).toBe('reverse')
+  })
+
+  it('baralho inexistente lança deck_not_found', async () => {
+    const ctx = createTestCtx()
+    await expect(setDeckScratchpad(ctx, 'nada', 'always')).rejects.toMatchObject({
+      code: 'deck_not_found',
+    })
   })
 })

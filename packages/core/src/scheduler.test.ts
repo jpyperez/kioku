@@ -3,6 +3,8 @@ import {
   cardStage,
   createScheduler,
   isDue,
+  isLeech,
+  LEECH_THRESHOLD,
   newCardMemory,
   previewIntervals,
   rebuildCardMemory,
@@ -72,4 +74,12 @@ test('cardStage: novo, aprendendo (inclui reaprendizado) e aprendido', () => {
   expect(cardStage(rebuildCardMemory(s, t0, logs.slice(0, 3)))).toBe('learned')
   // errar um cartão já aprendido manda de volta para o reaprendizado
   expect(cardStage(rebuildCardMemory(s, t0, logs))).toBe('learning')
+})
+
+test('isLeech detecta cartões no limiar padrão e com limiar customizado', () => {
+  expect(isLeech({ lapses: LEECH_THRESHOLD - 1 })).toBe(false)
+  expect(isLeech({ lapses: LEECH_THRESHOLD })).toBe(true)
+  expect(isLeech({ lapses: LEECH_THRESHOLD + 2 })).toBe(true)
+  expect(isLeech({ lapses: 3 }, 4)).toBe(false)
+  expect(isLeech({ lapses: 4 }, 4)).toBe(true)
 })

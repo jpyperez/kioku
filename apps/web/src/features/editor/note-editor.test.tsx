@@ -94,6 +94,26 @@ describe('NoteEditor', () => {
     expect(front).toHaveValue('**oi**')
   })
 
+  it('botão Voltar ao editar uma nota retorna para o baralho sem salvar', async () => {
+    const { ctx, deck, unmount } = await setup()
+    const note = await createNote(ctx, {
+      deckId: deck.id,
+      type: 'basico',
+      front: 'a',
+      back: 'b',
+      tags: [],
+    })
+    unmount()
+    const user = userEvent.setup()
+    const { router } = renderApp(`/nota/${note.id}`, ctx)
+    const front = await screen.findByDisplayValue('a')
+    await user.clear(front)
+    await user.type(front, 'descartado')
+    await user.click(screen.getByRole('button', { name: t.editor.backNav }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/baralhos/${deck.id}`))
+    expect((await getNote(ctx, note.id))?.front).toBe('a')
+  })
+
   it('Ctrl+Enter salva', async () => {
     const { user, ctx, deck } = await setup()
     await user.type(await screen.findByLabelText(t.editor.front), 'q')
